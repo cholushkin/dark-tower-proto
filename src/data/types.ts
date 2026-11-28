@@ -42,9 +42,7 @@ export type UpgradeEffect =
     | { type: "trainingUnlock"; fromRank: number }
     | { type: "laboratoryTier"; tier: number }
     | { type: "minionStat"; stat: "attack" | "defense"; value: number }
-    | { type: "dungeonCell" }
     | { type: "tortureEfficiency"; multiplier: number }
-    | { type: "recruitmentEfficiency"; bonus: number }
     | { type: "enemyIntel"; level: number }
     | { type: "lootIntel"; level: number };
 
@@ -63,18 +61,19 @@ export interface UpgradeDef {
     id: string;
     room: RoomId;
     name: string;
+    cardText: string;
     description: string;
     costGold: number;
     costCrystals?: number;
     durationHours: number;
     requirements: UpgradeRequirement;
-    /** Defaults to true; false makes acquisition through a pickup/reward necessary. */
+    /** Defaults to false; upgrades must be acquired before construction. */
     availableAtStart?: boolean;
     effect: UpgradeEffect;
     towerXp: number;
 }
 
-export type IncrementalUpgradeEffect = { type: "bed" } | { type: "treatmentBed" } | { type: "trainingStation" };
+export type IncrementalUpgradeEffect = { type: "bed" } | { type: "treatmentBed" } | { type: "trainingStation" } | { type: "dungeonCell" };
 
 /** An infinite, repeatable upgrade whose cost/duration climb by a fixed step each purchase. */
 export interface IncrementalUpgradeDef {
@@ -83,6 +82,7 @@ export interface IncrementalUpgradeDef {
     id: string;
     room: RoomId;
     name: string;
+    cardText: string;
     description: string;
     baseCostGold: number;
     costStepGold: number;
@@ -97,6 +97,19 @@ export interface MissionLootDef {
     chance: number;
     min: number;
     max: number;
+}
+
+/** Optional discoveries are tried before recruitment/death and ransom. */
+export interface PrisonerDef {
+    rank: number;
+    /** Acquired upgrades fall through to the next reward step. */
+    upgradeId?: string;
+    /** Reserved for future map discovery; currently reported in the log only. */
+    revealLocationId?: string;
+}
+
+export interface MissionPrisonerDef extends PrisonerDef {
+    captureChance: number;
 }
 
 export interface WorldDef {
@@ -125,9 +138,7 @@ export interface MissionDef {
     rewardGoldRange: [number, number];
     rewardCrystalsRange: [number, number];
     loot: MissionLootDef[];
-    prisonerChance: number;
-    prisonerCountRange: [number, number];
-    prisonerRankRange: [number, number];
+    prisoners: MissionPrisonerDef[];
 }
 
 export interface WorldTierDef {
@@ -162,8 +173,10 @@ export interface Constants {
     saleBaseHours: number;
     saleHoursPerCopy: number;
     dungeonBaseDurationHours: number;
-    dungeonOutcomeBase: { recruit: number; interrogate: number; death: number };
     recruitedInjuredChance: number;
+    prisonerDeathChance: number;
+    prisonerRansomGoldPerRank: number;
+    prisonerRansomVariation: number;
 }
 
 export interface GameConfig {

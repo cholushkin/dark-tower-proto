@@ -1,3 +1,5 @@
+import type { PrisonerDef } from '../data/types';
+
 export type MinionActivityType = "idle" | "raid" | "training" | "resting" | "treatment";
 
 export interface MinionActivity {
@@ -16,12 +18,30 @@ export interface Minion {
     waitingSince: number | null;
 }
 
-export type PrisonerOutcome = "recruit" | "interrogate" | "death";
+export type PrisonerFallbackOutcome =
+    | { type: 'recruit'; injured: boolean; ransomGold: number }
+    | { type: 'death' };
 
-export interface Prisoner {
+export type PrisonerOutcome =
+    | PrisonerFallbackOutcome
+    | { type: 'reveal'; locationId: string }
+    | { type: 'upgrade'; upgradeId: string };
+
+export interface InterrogationResult {
+    title: string;
+    message: string;
+    upgradeId?: string;
+    gold?: number;
+    pausedBeforeClaim: boolean;
+}
+
+export interface Prisoner extends PrisonerDef {
     id: string;
     rank: number;
     processId: string | null;
+    outcome?: PrisonerOutcome;
+    /** Prepared alongside discoveries so a duplicate reward can fall back without rerolling. */
+    fallbackOutcome?: PrisonerFallbackOutcome;
 }
 
 export interface ItemStack {
@@ -50,7 +70,7 @@ export interface VillageRewards {
     gold: number;
     crystals: number;
     lootCopies: string[];
-    prisoners: number[];
+    prisoners: PrisonerDef[];
 }
 
 export interface VillageState {
@@ -95,6 +115,8 @@ export interface UpgradeProcess extends BaseProcess {
 export interface IncrementalUpgradeProcess extends BaseProcess {
     type: "incrementalUpgrade";
     upgradeId: string;
+    /** Preserve the agreed completion reward when migrating old construction. */
+    completionXp?: number;
 }
 
 export interface DungeonProcess extends BaseProcess {
@@ -157,7 +179,7 @@ export interface RaidReportDraft {
     crystalsFound: number;
     /** One entry per discovered physical item copy. */
     lootCopies: string[];
-    prisonersFound: number[];
+    prisonersFound: PrisonerDef[];
     injuredMinionIds: string[];
     raidWeek?: number;
     defendersBefore?: number;

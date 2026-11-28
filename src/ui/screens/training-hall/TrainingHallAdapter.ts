@@ -6,7 +6,7 @@ import { canTrain, transitionFor } from '../../../systems/trainingHall';
 import type { AssignmentCandidateViewModel } from '../../components/AssignmentPicker/AssignmentPicker.types';
 import type { TrainingOccupantViewModel, TrainingStationViewModel } from '../../components/TrainingStation/TrainingStation.types';
 import { asset } from '../assets';
-import { buildUpgradeLineViewModel, fmtHours, groupUpgradeFamilies, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { TrainingHallAction, TrainingHallViewModel } from './TrainingHallViewModel';
 
@@ -34,10 +34,11 @@ function candidateDisabledReason(state: GameState, minionId: string): string | u
 
 export function buildTrainingHallViewModel(engine: GameEngine, ui: TrainingHallUiState): TrainingHallViewModel {
   const state = engine.state;
-  const upgrades = groupUpgradeFamilies(roomUpgradeDefs('trainingHall')).map(family => {
-    const fromRank = family[0].effect.type === 'trainingUnlock' ? family[0].effect.fromRank : 0;
-    return buildUpgradeLineViewModel(state, family, '🏋️', `Unlock Rank ${fromRank}→${fromRank + 1}`);
-  });
+  const upgrades = buildFixedUpgradeViewModels(state, roomUpgradeDefs('trainingHall'), def => ({
+    icon: '🏋️',
+    title: def.effect.type === 'trainingUnlock' ? `Unlock Rank ${def.effect.fromRank}→${def.effect.fromRank + 1}` : def.name,
+  }));
+  upgrades.push(...incrementalUpgradeDefs('trainingHall').map(def => buildIncrementalUpgradeViewModel(state, def, '🏋️')));
 
   const trainingProcesses = state.processes.filter(p => p.type === 'training');
   const total = state.trainingStationCount();
@@ -133,13 +134,9 @@ export function buildTrainingHallViewModel(engine: GameEngine, ui: TrainingHallU
 
 export function handleTrainingHallAction(engine: GameEngine, ui: TrainingHallUiState, action: TrainingHallAction): void {
   switch (action.type) {
-    case 'upgradeRequested': {
-      const family = groupUpgradeFamilies(roomUpgradeDefs('trainingHall')).find(f => f.some(d => d.id.replace(/_\d+$/, '') === action.upgradeId));
-      const ownedCount = family?.filter(d => engine.state.purchasedUpgrades.has(d.id)).length ?? 0;
-      const next = family?.[ownedCount];
-      if (next) engine.buyUpgrade(next.id);
+    case 'upgradeRequested':
+      requestRoomUpgrade(engine, 'trainingHall', action.upgradeId);
       return;
-    }
     case 'trainRequested':
       engine.startTraining(action.minionId);
       return;

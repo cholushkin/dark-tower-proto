@@ -197,7 +197,7 @@ Training Hall increases Rank through **manual assignments**.
 - The player assigns an eligible minion to an available **Training Station**.
 - One completed session advances Rank by **exactly one**.
 - Cost and duration are configured separately for each Rank transition: 1→2, 2→3, 3→4, 4→5.
-- Training may start only when the target transition is unlocked.
+- Training may start only when the target transition upgrade has been acquired through interrogation and completed, including Rookie→Grunt (1→2).
 - Minions with `Tired` or `Injured` cannot start training.
 - A trained minion becomes `Tired` and can automatically recover in Quarters.
 
@@ -229,26 +229,21 @@ Dungeon holds prisoners captured during raids and processes them automatically.
 - Processing/torture starts automatically when a prisoner enters a cell.
 - Higher-Rank prisoners require longer processing; **Torture Efficiency** reduces processing duration.
 
-**Base processing outcome probabilities** before Rank and upgrade adjustments:
+When the timer finishes, the prisoner stays in their cell and a **Claim** button appears under their card. Completion freezes the recruitment/death roll, injury roll, and possible ransom value. Claim checks current discovery ownership and bed capacity, applies one result, frees the cell, and opens an **Interrogation result popup** describing what happened. Continue, Close, or Escape dismisses the popup. No result info box remains in the Dungeon room. The unread popup result persists through reload and cannot be overwritten by another Claim.
 
-| Outcome | Base chance | Result |
-| --- | ---: | --- |
-| **Recruitment** | 60% | Prisoner becomes an owned minion and retains their Rank |
-| **Interrogation** | 15% | Reveals secrets that can unlock War Room map locations or influence configured events |
-| **Death** | 25% | Prisoner dies without being recruited |
+Each mission defines a `prisoners` list. Each entry specifies a fixed **Rank**, **captureChance** (a fraction from 0 to 1), plus optional `upgradeId` and `revealLocationId`. Entries roll independently when weekly village rewards are generated. Captured definitions travel through the raid/report into the Dungeon. Per-prisoner recruitment/death percentages are replaced by the following ordered fallback chain:
 
-- Increasing prisoner **Rank** makes recruitment harder and **Death** more likely.
-- **Recruitment Efficiency** upgrades increase the adjusted Recruitment chance.
-- The exact adjustment functions and normalization among the three outcomes are not yet final balancing values.
-- A recruited minion enters the roster `Tired` and has a **50%** chance of `Injured`, then follows automatic recovery/treatment assignment.
+1. **Discovery:** grant the configured upgrade if it has not been acquired. Otherwise try the configured secret location if it has not been revealed. An upgrade reward acquires its card for paid construction; effects and XP still apply on construction completion. A location reveal is logged and recorded to prevent duplicates; actual map discovery/unlocks and events remain unimplemented.
+2. **Recruit or die:** if no new discovery remains, roll **50% recruitment / 50% death**. Death ends the chain without any reward. Recruitment needs total owned population below total Quarters beds at Claim. A recruit retains Rank, becomes `Tired`, and has a **50%** chance of `Injured`; automatic recovery/treatment follows.
+3. **Ransom:** if recruitment wins but no population capacity remains, receive a rank-based amount of Gold and release the prisoner. The provisional formula is **25 × Rank Gold, randomized by ±10% and rounded to a whole Gold**.
 
-**Upgrades:**
+- Duplicate upgrades and secrets fall through to recruitment/death. Ownership is rechecked on Claim, including when two ready prisoners have the same reward. All random fallback values are stored on completion, so Claim and reload cannot reroll them.
+- Waiting, processing, and finished-unclaimed prisoners all occupy cells. Highest Rank is admitted first when a raid report is claimed; overflow is lost.
+- Prototype test data guarantees one upgrade prisoner on victory in each of the first four villages: **Millbrook → Rookie→Grunt training**, **Stonebridge → Improved Weapons (Laboratory)**, **Fallow Creek → Add Bed (Quarters)**, **Oakhollow → Add cell (Dungeon)**. Ravenswood's regular prisoner demonstrates a secret for Thornwall. More entries can be added to mission lists.
 
-- **Extra Cell:** each completed purchase adds exactly one cell.
-- **Torture Efficiency:** sequential upgrades reduce processing duration.
-- **Recruitment Efficiency:** sequential upgrades improve recruitment chances.
+**Dungeon upgrades:** The repeatable Add cell upgrade adds one cell per completed purchase. Torture Efficiency reduces processing duration. Recruitment Efficiency upgrades have been removed because recruitment/death now uses the fixed 50/50 split.
 
-**Prototype-only population policy:** the current prototype checks a cap of `bedCount()` (total Quarters beds) at the moment a prisoner would become a minion. If recruitment would exceed that number, the prisoner is **released instead of recruited**. This cap is **not yet approved for the final design**; see §12.
+**Prototype-only population policy:** recruitment checks `minions.length < bedCount()` on Claim. A successful recruitment roll without capacity yields ransom. Whether to retain the bed-based hard population cap in the final game remains open (§12).
 
 ### 4.7 War Room
 
@@ -272,7 +267,7 @@ The War Room always displays the configured raid duration.
 - A tier unlocks when **every selected mission in the preceding populated tier** has been successfully **Claimed** at least once.
 - A mission's first successful Claim adds a permanent **green checkmark**.
 - The player wins the current world after every selected mission has been successfully Claimed at least once.
-- Dungeon secrets may reveal or unlock particular map locations and influence configured events.
+- Dungeon secrets may eventually reveal or unlock particular map locations and influence configured events. The prototype only logs location reveals; they do not change visibility or bypass tier requirements.
 
 ### 5.2 Mission Selection and Visibility
 
@@ -383,7 +378,7 @@ The tower has one **Tower Level** derived from cumulative **Tower XP**.
 ### 8.2 Upgrade Acquisition, Requirements, and Concurrent Work
 
 - An upgrade is acquired separately from construction. Upgrade pickups and rewards make its definition available; they do not grant its effect, spend its construction cost, or award XP.
-- Current content starts with every configured upgrade acquired. No current reward table drops upgrades. Future definitions can require acquisition through an item or direct reward.
+- New games start with **no upgrades acquired** in any room, including repeatable beds/stations and the first training transition. Prisoner interrogation rewards are the acquisition source for current content. Undiscovered upgrade cards are hidden; the room explains how to unlock them. Starting room capacities remain available. Unseeded upgrades remain undiscoverable until assigned to a mission prisoner.
 - A pickup item identifies the upgrade it unlocks. Claim learns discovered pickups directly without occupying Storehouse space. Duplicate pickups do not stack effects or grant XP. Repeatable upgrades stay available for subsequent purchases after one acquisition.
 - Each upgrade defines cost, duration, requirements, and effect. Acquired upgrades still require affordability and all configured conditions before construction can start.
 - Requirements form serializable condition trees: **all**, **any**, and **not** combine completed/acquired upgrades, numeric game-state conditions, named progression flags, successful mission Claims, and held item quantities. Item requirements check possession; they do not consume items. Requirements are checked at start; later changes do not cancel running construction.
@@ -420,24 +415,24 @@ Each completed combat upgrade adds its configured modifier to the corresponding 
 
 The Unity game uses designer-authored configuration for Ranks, items, starting balance, missions, World Tiers, upgrades, intelligence, Tower XP thresholds, weekly flavor messages, economy, Dungeon outcomes, and global formulas. The accompanying **Configuration Catalog** defines these contracts.
 
-**Static configuration** defines rules, values, thresholds, and probabilities. **Runtime state** tracks Gold/Crystals, owned minions and their conditions, Quarters/Infirmary bed occupancy and idle-wait times, Storehouse stacks and concurrent sales, Dungeon prisoners, running timers, raids and discoveries, Claims, completed mission checks, acquired/completed upgrades and requirement flags, total Tower XP/Level, payday deadline/payment state, current world victory and portal state, and permanent Bankruptcy state.
+**Static configuration** defines rules, values, thresholds, and probabilities. **Runtime state** tracks Gold/Crystals, owned minions and their conditions, Quarters/Infirmary bed occupancy and idle-wait times, Storehouse stacks and concurrent sales, Dungeon prisoners, frozen fallback rolls and unread interrogation result, revealed secret IDs, running timers, raids and discoveries, Claims, completed mission checks, acquired/completed upgrades and requirement flags, total Tower XP/Level, payday deadline/payment state, current world victory and portal state, and permanent Bankruptcy state.
 
 The catalog may require a corresponding update to reflect the new decisions; this revision changes the **game design specification** only.
 
 ## 11. Provisional Balancing Formulas
 
-Dungeon outcome probabilities start at **Recruitment 60% / Interrogation 15% / Death 25%**, then change with prisoner Rank and Recruitment Efficiency. Processing duration increases with Rank and decreases with Torture Efficiency. Precise formulas and resulting probability normalization are still balancing decisions.
+Dungeon resolution follows the ordered discovery → recruitment/death → ransom chain in §4.6. The recruitment/death split is 50/50. Ransom uses `round(25 × Rank × random(0.9, 1.1))` Gold; these values are tunable constants. Processing uses `24 × (1 + 0.15 × (Rank − 1)) × Torture Efficiency` hours. Duration and ransom balancing remain provisional.
 
 ## 12. Open Design Decisions
 
 The following decisions remain unresolved. Decisions settled in v0.7 are incorporated into their gameplay sections above.
 
-- **Population cap — final-game decision required:** The **prototype** limits total owned population to the number of Quarters beds, checked when Dungeon recruitment would finish. A prisoner who would exceed `bedCount()` is released. The **intended game design has not adopted this rule**. Decide whether to enforce this hard cap in the real game or rely solely on the existing two-day bed-deprivation/attrition mechanic.
+- **Population cap — final-game decision required:** The **prototype** limits total owned population to the number of Quarters beds, checked on Claim of a Dungeon recruitment result. A surviving prisoner who would exceed `bedCount()` pays ransom and is released. The **intended game design has not adopted this rule**. Decide whether to enforce this hard cap in the real game or rely solely on the existing two-day bed-deprivation/attrition mechanic.
 - **Dungeon secrets and events:** Define exact secrets, event types, location unlock effects, and how these interact with tier prerequisites.
-- **Dungeon probability balancing:** Specify numeric Rank modifiers, Recruitment Efficiency bonuses, outcome normalization, and the processing-duration formula by Rank and Torture Efficiency.
+- **Dungeon probability balancing:** Finalize ransom amounts and the processing-duration formula by Rank and Torture Efficiency; the current recruitment/death split is fixed at 50/50.
 - **World Map intelligence and availability:** Define detailed reveal rules across upgrade levels, event/secret visibility, and mission-specific prerequisites beyond tier completion.
 - **Another world:** Define what entering the base portal does, the structure of later worlds, and whether/how progression and minion/tower state carry across.
 - **Scheduler tie-breaking:** Specify order when payday deadlines, raid completion/Claim, upgrade completion, nightfall, bed eligibility, and minion condition changes coincide. Define the exact nightfall trigger hour.
 - **Recovery edge cases:** Clarify how wait time is preserved/reset across changes of condition, bed eligibility, or already-running recovery; the general idle-only deprivation rule and longest-waiting priorities are fixed.
 - **Payday and week flavor:** Define whether “Week of…” messages have gameplay effects or remain flavor only. The announcement/pause and 24-hour deadline are fixed.
-- **Balance and data:** Finalize numerical costs, starting capacities, XP awards and thresholds, rank stats, garrison composition, raid durations, upgrade bonuses, prisoner distributions, training prices, and initial upgrade availability.
+- **Balance and data:** Finalize numerical costs, starting capacities, XP awards and thresholds, rank stats, garrison composition, raid durations, upgrade bonuses, prisoner distributions, training prices, and the distribution of prisoner upgrade rewards.

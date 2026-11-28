@@ -1,0 +1,8 @@
+.dt-popup.dt-popup--interrogation{width:min(100%,650px);padding:0;border-color:#9b578c;box-shadow:0 24px 64px #08060fb8}
+.dt-popup--interrogation .dt-popup-caption h1{font-size:29px}
+.dt-popup--interrogation .dt-popup__body{padding:24px 24px 0}
+.dt-popup--interrogation .dt-popup__footer{margin:0;padding:20px 24px 24px}
+.dt-popup--interrogation .dt-action{min-width:152px;min-height:46px;font-size:22px}
+.dt-interrogation-reward{text-align:center}
+.dt-interrogation-reward strong{font-size:18px}.dt-interrogation-reward p{margin:8px 0;line-height:1.4}.dt-interrogation-reward small{color:#e3b7dd}
+.dt-interrogation-gold{color:#ffdc8c;font-size:24px;text-align:center}

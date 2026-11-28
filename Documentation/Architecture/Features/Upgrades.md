@@ -2,15 +2,17 @@
 
 **Gameplay contract:** [Game design §8.2](../../DarkTowerGameDesign.md).
 
+Definitions live in `src/data/upgrades.ts` (`UPGRADES` and `INCREMENTAL_UPGRADES`). `config.ts` composes them into `CONFIG`. The `cardText` field supplies the short text on the card. The `description` field supplies the longer text behind the **i** button.
+
 ## Lifecycle and ownership
 
-1. `GameState.acquiredUpgrades` records available upgrade definitions. Both fixed and repeatable definitions default `availableAtStart` to true, preserving current availability. Set it to false for future pickup-only content.
+1. `GameState.acquiredUpgrades` records available upgrade definitions. Both fixed and repeatable definitions default `availableAtStart` to false. Current acquisition is driven by `claimInterrogation()` using mission-configured `upgradeId` rewards; see design §4.6.
 2. `GameEngine.acquireUpgrade(id)` is the direct reward entry point. Unknown IDs and duplicate acquisition return false without changing state. Acquisition grants no XP/effect and starts no process.
 3. An `ItemDef` can specify `upgradeId`. `GameState.addItems()` learns discovered upgrade pickups on Claim without requiring Storehouse space. Duplicates are consumed harmlessly. An invalid target leaves the item count unaccepted. No shipping items or loot tables currently use this field.
 4. `buyUpgrade` or `buyIncremental` checks acquisition, requirements, affordability, and whether that same upgrade is running. Different upgrades may build concurrently.
 5. `upgrade` / `incrementalUpgrade` processes retain their start/end times. Completion records `purchasedUpgrades` or increments `incrementalLevels`, then awards configured XP. Fixed completion is idempotent.
 
-Acquisition is permanent and distinct from completion. A single acquisition of a repeatable upgrade enables later levels too. The prototype is memory-only: there is no save/load format or migration layer.
+Acquisition is permanent and distinct from completion. A single acquisition of a repeatable upgrade enables later levels too. Acquisition, construction and effects persist through `save.ts`. Migration from versions before 4 removes former default availability while retaining completed upgrades and active construction. Version 4 and newer retain acquired definitions.
 
 ## Requirement schema
 
@@ -51,8 +53,8 @@ For example, a definition can require both a previous upgrade and either a Tower
 
 `upgradeLog.ts` describes the effect of fixed and repeatable upgrades in the start and completion logs. Training Hall logs identify the minion and show the rank, stat, and salary changes.
 
-All seven rooms use `RoomSummary` and `UpgradeCard`. Fixed numeric-suffix series are grouped into a current-to-next card; independent upgrades have separate cards. Unacquired upgrades remain visible but disabled with an acquisition explanation. Requirements can lock an acquired card. Each running card has its own progress indicator.
+All seven rooms use `RoomSummary` and `UpgradeCard`. Each acquired upgrade has its own card in the owning room, including each step in a tiered series. `RoomSummary` shows upgrades that can be bought first, followed by locked or running upgrades and then completed one-time upgrades. A running upgrade shows its own progress. A completed one-time upgrade keeps its details and shows a green check in place of the purchase action. Repeatable cards show the effect and price of the next purchase.
 
 ## Verification
 
-`npm run selftest` covers parallel Laboratory and cross-room construction, prerequisite gating, additive/multiplicative effects, duplicate completion, nested conditions, UI/engine failure agreement, pickup Claim with full storage, duplicate/unknown acquisition, and repeatable acquisition/requirements. Pickup definitions are temporary test fixtures; production rewards and initial availability are unchanged.
+`npm run selftest` covers parallel Laboratory and cross-room construction, prerequisite gating, additive/multiplicative effects, duplicate completion, nested conditions, UI/engine failure agreement, pickup Claim with full storage, duplicate/unknown acquisition, and repeatable acquisition/requirements. Pickup item definitions remain temporary fixtures. Production mission rewards and initial availability follow design §4.6/§8.2. Tests also cover raid-to-prisoner reward snapshots, claim gating, duplicate upgrade rewards, save/load and migration, regular outcomes, and discovered cards in destination rooms.

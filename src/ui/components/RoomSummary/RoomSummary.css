@@ -24,3 +24,4 @@
 .dt-room-summary__arrow:last-child { grid-column:3; }
 .dt-room-summary__arrow:disabled { opacity:.33; cursor:default; }
 .dt-room-summary__arrow:focus-visible { outline:2px solid #fff2aa; outline-offset:2px; }
+.dt-room-summary__empty { grid-column:2; grid-row:1; color:#d5afd0; text-align:center; padding:20px; font-size:14px; line-height:1.5; }

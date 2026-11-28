@@ -7,10 +7,12 @@ implemented. This document supersedes the old root-level `Architecture.md` (its 
 [`../Decisions/prototype-defaults-log.md`](../Decisions/prototype-defaults-log.md) respectively).
 
 This is a browser-only, single-player prototype with no backend. The live game uses one
-`GameState`; `systems/save.ts` serializes it to a versioned browser-local save. Loading restores
-the saved game time without offline progression. The App autosaves and clears the save on restart.
-Debug's **New Game** button and the Game Over retry share the same restart path, suppressing
-autosaves before clearing stored progress and reloading.
+`GameState`. `systems/save.ts` serializes it to a versioned browser-local save. At startup, `main.ts`
+checks for a loadable save. With one present, the startup screen offers **Load Game** or **New Game**
+before the App starts the clock and autosave. Loading restores the saved game time without offline
+progression. Starting fresh replaces the existing save slot. Without a loadable save, the App starts
+a new game automatically. Debug's **New Game** button and the Game Over retry suppress autosaves
+before clearing stored progress and reloading.
 
 ## 1. Module map and dependency direction
 
@@ -153,10 +155,10 @@ Each screen follows the same **View / ViewModel / Adapter** triad (e.g.
 - `*View.ts` — DOM rendering only (string templates / direct DOM calls). Takes a model, renders it,
   emits actions via a callback. Never imports `GameEngine` or `systems/*`.
 - `*Adapter.ts` — the only file that imports both the view model types and `GameEngine`/`systems/*`.
-  `build<Room>ViewModel(engine, uiState?)` reads `engine.state` (and, for read-only previews, calls
-  `systems/*` query functions directly — e.g. `DungeonAdapter.ts` reuses `groupUpgradeFamilies`/
-  `buildUpgradeLineViewModel` from `screens/shared.ts`, and `WarRoomAdapter.ts:4` calls
-  `canLaunchRaid` and `missionDef` from `systems/world.ts`) and maps it to a ViewModel.
+  `build<Room>ViewModel(engine, uiState?)` reads `engine.state` and can call `systems/*` query functions
+  to build previews. For example, `WarRoomAdapter.ts` calls `canLaunchRaid` and `missionDef` from
+  `systems/world.ts` before mapping the results to a ViewModel. Room adapters reuse the fixed and
+  incremental upgrade card builders in `screens/shared.ts`.
   `handle<Room>Action(engine, uiState?, action)` is the only place that turns a UI action into a
   mutation — always via an `engine.*` action-API method (§3), never by touching `GameState` fields
   directly.

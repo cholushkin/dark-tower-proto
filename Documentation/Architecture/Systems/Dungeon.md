@@ -6,28 +6,23 @@
 
 | File | Role |
 |---|---|
-| `src/systems/dungeon.ts` | `admitPrisoner`, `assignCells` (auto-starts processing on a free cell), `completeDungeonProcess` (rolls recruit/interrogate/death and applies the outcome). |
-| `src/systems/recovery.ts` | `markWaitingIfIdle` is reused here when a recruited prisoner joins as a minion. |
-| `src/model/GameState.ts` | `dungeonCellCount()` (`GameState.ts:149-151`); `recruitmentEfficiencyBonus()` feeds the outcome roll. |
-| `src/data/config.ts` | `constants.dungeonBaseDurationHours`, `dungeonOutcomeBase` (60/15/25 recruit/interrogate/death). |
-| `src/ui/screens/dungeon/*` | UI entry point. |
+| `src/data/types.ts`, `src/data/worlds/world-1A.ts` | `PrisonerDef`, mission capture entries and upgrade/location reward configuration. |
+| `src/systems/world.ts`, `src/systems/raidReport.ts` | Snapshot prisoner definitions into weekly stock and raid reports; admit them on raid Claim. |
+| `src/systems/dungeon.ts` | `admitPrisoner`, `assignCells`, `completeDungeonProcess` (freeze outcome), `claimInterrogation` (apply outcome and free cell). |
+| `src/engine/GameEngine.ts` | Schedules completion and exposes the interrogation Claim action. |
+| `src/systems/recovery.ts` | Assigns recruited minions to recovery/treatment. |
+| `src/systems/save.ts` | Prisoner, fallback and popup validation. Version 6 migrates the two fixed cell upgrades to the repeatable cell upgrade. |
+| `src/ui/screens/dungeon/*`, `src/ui/components/PrisonCell/*` | Timer and Claim button. |
+| `src/ui/screens/interrogation-result/*` | Result popup adapter and view; `App.ts` owns modal lifecycle and pause. |
 
 ## State owned
 
-`GameState.prisoners: Prisoner[]` and the `dungeon` `Process` subtype. A prisoner occupies a cell
-the instant `admitPrisoner()` succeeds; `assignCells()` separately starts the timed processing once
-a cell is free — these are two steps because admission (triggered by Claim, per
-[`../Features/RaidLifecycle.md`](../Features/RaidLifecycle.md)) and processing-start (triggered by
-the scheduler) don't have to happen in the same tick.
+`GameState.prisoners` contains captured definitions, a processing ID while running, and frozen `PrisonerOutcome` / `fallbackOutcome` choices when ready. `interrogationResult` holds an unread popup result and the prior pause state until the engine dismiss action clears it. `revealedLocations` tracks secret IDs without changing mission selection. All persist in local saves. Upgrade rewards feed `GameState.acquiredUpgrades`; see [Upgrades](../Features/Upgrades.md).
 
 ## Notes for agents
 
-- **The population cap is a prototype-only rule, not an adopted game-design rule.**
-  `completeDungeonProcess()` releases a would-be recruit instead of admitting them once
-  `minions.length >= bedCount()` (`dungeon.ts:60-61`). This is explicitly tracked as unresolved in
-  `DarkTowerGameDesign.md` §12 and in
-  [`../../Decisions/prototype-defaults-log.md`](../../Decisions/prototype-defaults-log.md) — do not
-  treat the cap as final-design-approved, and do not remove it without an explicit decision either.
-- Outcome probabilities shift with prisoner Rank and the Recruitment Efficiency upgrade bonus
-  (`dungeon.ts:37-48`); the exact adjustment curve is explicitly **not** final balance per design
-  doc §11/§12 — don't read precision into these constants.
+- The population cap remains a prototype-only rule, not an adopted final-design rule; see design §12. It is evaluated on Claim.
+- Completion and Claim are distinct. Do not release the prisoner or apply rewards in the scheduler.
+- The duration and ransom curves remain provisional; see design §11.
+- Pre-version-4 saves retain completed upgrades, repeatable levels, and ongoing construction. Old default acquisition is removed. Numeric village/report rewards use a matching mission prisoner definition when possible. Version 4 ready prisoners receive deterministic fallback choices derived from their IDs; saved recruitment/death results are preserved, and unnamed reveals fall back. Previous claimed info-box results are not reopened as popups.
+- The cell migration preserves built capacity and in-flight construction, including its original timer and XP. Saved prisoner rewards refer to the repeatable upgrade after migration.

@@ -7,7 +7,7 @@ import { completeTraining, startTraining as sysStartTraining } from "../systems/
 import { cancelNormalSale, completeSale, startNormalSale as sysStartNormalSale, instantSale as sysInstantSale } from "../systems/storehouse";
 import { completeUpgrade, purchaseUpgrade as sysPurchaseUpgrade } from "../systems/upgrades";
 import { completeIncrementalUpgrade, purchaseIncremental as sysPurchaseIncremental } from "../systems/incrementalUpgrades";
-import { completeDungeonProcess, assignCells } from "../systems/dungeon";
+import { completeDungeonProcess, assignCells, claimInterrogation as sysClaimInterrogation } from "../systems/dungeon";
 import { launchRaid as sysLaunchRaid, resolveRaid, missionDef, recoverVillages, ensureRaidSnapshot } from "../systems/world";
 import { claimReport as sysClaimReport } from "../systems/raidReport";
 import { payAll as sysPayAll } from "../systems/payroll";
@@ -90,7 +90,7 @@ export class GameEngine {
             case "sale": completeSale(this.state, process); break;
             case "upgrade": completeUpgrade(this.state, process); break;
             case "incrementalUpgrade": completeIncrementalUpgrade(this.state, process); break;
-            case "dungeon": completeDungeonProcess(this.state, process, now); break;
+            case "dungeon": completeDungeonProcess(this.state, process); break;
             case "raid": this.completeRaid(process); break;
             case "walkback": this.completeWalkback(process, now); break;
         }
@@ -127,6 +127,16 @@ export class GameEngine {
     }
 
     // ---- Action API (thin pass-throughs the UI calls directly) ----
+
+    claimInterrogation(prisonerId: string): boolean {
+        const claimed = sysClaimInterrogation(this.state, prisonerId, this.state.hours);
+        if (claimed) this.runAutoAssignment(this.state.hours);
+        return claimed;
+    }
+
+    dismissInterrogationResult(): void {
+        this.state.interrogationResult = null;
+    }
 
     buyUpgrade(upgradeId: string): boolean {
         return sysPurchaseUpgrade(this.state, upgradeId, this.state.hours);

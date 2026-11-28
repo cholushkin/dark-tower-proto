@@ -4,7 +4,7 @@ import type { SaleProcess } from '../../../model/types';
 import { fullStackValue, instantSaleValue } from '../../../systems/storehouse';
 import type { ItemComponentViewModel } from '../../components/ItemComponent/ItemComponent.types';
 import { asset } from '../assets';
-import { buildUpgradeLineViewModel, fmtHours, groupUpgradeFamilies, itemIconFor, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, fmtHours, itemIconFor, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import type { StorehouseAction, StorehouseViewModel } from './StorehouseViewModel';
 
 const roomImage = asset('rooms/storehouse.webp');
@@ -35,11 +35,9 @@ function instantSellLabel(goldValue: number): string {
 
 export function buildStorehouseViewModel(engine: GameEngine, ui: StorehouseUiState): StorehouseViewModel {
   const state = engine.state;
-  const upgrades = groupUpgradeFamilies(roomUpgradeDefs('storehouse')).map(family => {
-    const icon = family[0].effect.type === 'saleEfficiency' ? '⏱️' : '📦';
-    const title = family[0].effect.type === 'saleEfficiency' ? 'Sale Efficiency' : 'Storage Shelves';
-    return buildUpgradeLineViewModel(state, family, icon, title);
-  });
+  const upgrades = buildFixedUpgradeViewModels(state, roomUpgradeDefs('storehouse'), def => ({
+    icon: def.effect.type === 'saleEfficiency' ? '⏱️' : '📦',
+  }));
 
   const allTagsActive = TAG_OPTIONS.every(tag => ui.activeTags.has(tag.id));
   const matchesFilters = (itemId: string) => itemDef(itemId).tags.some(tag => ui.activeTags.has(tag));
@@ -117,13 +115,9 @@ export function buildStorehouseViewModel(engine: GameEngine, ui: StorehouseUiSta
 
 export function handleStorehouseAction(engine: GameEngine, ui: StorehouseUiState, action: StorehouseAction): void {
   switch (action.type) {
-    case 'upgradeRequested': {
-      const family = groupUpgradeFamilies(roomUpgradeDefs('storehouse')).find(f => f.some(d => d.id.replace(/_\d+$/, '') === action.upgradeId));
-      const ownedCount = family?.filter(d => engine.state.purchasedUpgrades.has(d.id)).length ?? 0;
-      const next = family?.[ownedCount];
-      if (next) engine.buyUpgrade(next.id);
+    case 'upgradeRequested':
+      requestRoomUpgrade(engine, 'storehouse', action.upgradeId);
       return;
-    }
     case 'filterToggled':
       if (action.tag === 'all') {
         for (const tag of TAG_OPTIONS) ui.activeTags.add(tag.id);

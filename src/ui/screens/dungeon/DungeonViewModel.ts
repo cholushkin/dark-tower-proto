@@ -13,6 +13,7 @@ export interface DungeonViewModel {
   readonly busy?: boolean;
 }
 export type DungeonAction =
+  | Readonly<{ type: 'claimRequested'; prisonerId: string }>
   | Readonly<{ type: 'upgradeRequested'; upgradeId: string }>;
 export type DungeonActionHandler = (action: DungeonAction) => void;
 export interface DungeonViewHandle {

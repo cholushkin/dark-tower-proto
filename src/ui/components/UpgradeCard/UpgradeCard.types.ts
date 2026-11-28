@@ -1,20 +1,18 @@
 export interface UpgradeCardViewModel {
+  readonly hidden?: boolean;
   readonly id: string;
   readonly icon: string;
   readonly iconSrc?: string;
   readonly title: string;
-  readonly description?: string;
+  readonly cardText: string;
+  readonly description: string;
   readonly progress?: number;
   readonly remainingLabel?: string;
-  readonly currentLevel: string;
-  readonly nextLevel: string;
-  readonly currentEffect: string;
-  readonly nextEffect: string;
+  readonly completed: boolean;
   /** A display-ready label. Prices and affordability are calculated outside this component. */
   readonly buttonLabel: string;
   readonly canUpgrade: boolean;
   readonly disabledReason?: string;
-  readonly statusText?: string;
 }
 export interface UpgradeCardHandle {
   setModel(model: Readonly<UpgradeCardViewModel>): void;

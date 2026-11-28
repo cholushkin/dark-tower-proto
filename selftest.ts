@@ -1,3 +1,5 @@
+import { buildInterrogationResultViewModel } from './src/ui/screens/interrogation-result/InterrogationResultAdapter';
+import { buildDungeonViewModel, handleDungeonAction } from './src/ui/screens/dungeon/DungeonAdapter';
 import { buildRaidReportViewModel, handleRaidReportAction } from './src/ui/screens/raid-report/RaidReportAdapter';
 import { playbackRounds } from './src/ui/screens/battle-visualization/BattlePlayback';
 import { buildStorehouseViewModel, createStorehouseUiState } from './src/ui/screens/storehouse/StorehouseAdapter';
@@ -14,13 +16,13 @@ import { GameState } from "./src/model/GameState";
 import { canLaunchRaid, initializeVillages, missionDef, recoverVillages, resolveRaid } from "./src/systems/world";
 import { admitPrisoner, assignCells, freeCells } from "./src/systems/dungeon";
 import { assignBeds } from "./src/systems/recovery";
-import { nextCost } from "./src/systems/incrementalUpgrades";
+import { nextCost, nextDuration } from "./src/systems/incrementalUpgrades";
 import type { Process, RaidProcess, RaidReportDraft } from "./src/model/types";
 
 import { requirementFailure } from "./src/systems/upgradeRequirements";
 import { upgradePurchaseFailure, completeUpgrade } from "./src/systems/upgrades";
 import { buildLaboratoryViewModel } from "./src/ui/screens/laboratory/LaboratoryAdapter";
-import { buildUpgradeLineViewModel } from "./src/ui/screens/shared";
+import { buildFixedUpgradeViewModels } from "./src/ui/screens/shared";
 import type { UpgradeRequirement, UpgradeDef } from "./src/data/types";
 
 import { deserializeGame, serializeGame, saveGame, loadGame } from "./src/systems/save";
@@ -68,6 +70,7 @@ console.log("\n[2] Storehouse upgrade");
 {
     const engine = new GameEngine();
     const before = engine.state.storageSlots();
+    engine.acquireUpgrade("sh_storage_1");
     check(engine.buyUpgrade("sh_storage_1"), "can start Storage Shelves I");
     check(engine.state.logLines.at(-1) === "Storehouse starts upgrade: Storage Shelves I (+2 storage slots).", "construction logs the room and capacity increase");
     check(!engine.buyUpgrade("sh_storage_1"), "cannot buy the same upgrade twice while building");
@@ -144,7 +147,7 @@ console.log("\n[4] Claim resolution — loot stacking and prisoners");
         missionId: "t1_millbrook", success: true, squad,
         goldFound: 42, crystalsFound: 3,
         lootCopies: ["golden_cup", "golden_cup", "golden_cup", "golden_cup", "golden_cup", "golden_cup", "cobblestone"],
-        prisonersFound: [1, 3],
+        prisonersFound: [1, 3].map(rank => ({ rank })),
         injuredMinionIds: [],
     };
     engine.state.pendingReports.set("t1_millbrook", draft);
@@ -178,9 +181,9 @@ console.log("\n[4] Claim resolution — loot stacking and prisoners");
     check(goldenStacks.length === 2, "6 Golden Cups (max stack 5) split into 2 Storehouse stacks");
     check(engine.state.stacks.some(s => s.itemId === "cobblestone" && s.count === 1), "discovered Cobblestone stored");
 
-    check(engine.state.prisoners.length === 2, "captured prisoners admitted for processing");
+    check(engine.state.prisoners.length === 1, "only prisoners fitting in free cells are admitted");
     const ranksAdmitted = engine.state.prisoners.map(p => p.rank).sort((a, b) => b - a);
-    check(ranksAdmitted[0] === 3 && ranksAdmitted[1] === 1, "prisoners sorted high-to-low rank on admission");
+    check(ranksAdmitted[0] === 3, "prisoners sorted high-to-low rank on admission");
     check(freeCells(engine.state) === cellsBefore - 1, "the single starting dungeon cell is occupied");
 }
 
@@ -189,7 +192,18 @@ console.log("\n[5] Training Hall");
 {
     const engine = new GameEngine();
     const minionId = engine.state.minions[0].id;
-    check(engine.state.isTrainingTransitionUnlocked(1), "rank 1→2 transition is unlocked from the start, no upgrade needed");
+    check(!engine.state.isTrainingTransitionUnlocked(1) && !engine.startTraining(minionId), "rank 1→2 training requires its upgrade");
+    engine.acquireUpgrade("th_unlock_1_2");
+    const ui = createTrainingHallUiState();
+    const before = buildTrainingHallViewModel(engine, ui).upgrades.find(card => card.id === "th_unlock_1_2")!;
+    check(before.canUpgrade && !before.completed, "rank unlock card can be purchased after discovery");
+    handleTrainingHallAction(engine, ui, { type: "upgradeRequested", upgradeId: before.id });
+    engine.forceCompleteProcess(findProcess(engine, "upgrade").id);
+    const after = buildTrainingHallViewModel(engine, ui).upgrades.find(card => card.id === before.id)!;
+    check(after.completed && !after.canUpgrade && after.title === before.title && after.description === before.description
+        && before.cardText === 'Rookie -> Grunt training course' && after.cardText === before.cardText,
+        "completed rank unlock retains its card details and loses the purchase action");
+    engine.state.gold = 100;
     check(!engine.state.isTrainingTransitionUnlocked(2), "rank 2→3 transition is still locked until its upgrade is purchased");
     check(engine.startTraining(minionId), "training starts once unlocked and affordable");
     check(engine.state.logLines.at(-1)?.includes("Rank 1 Rookie → 2 Grunt (+3 health, +3 attack, +2 defense, +30 gold weekly salary)") === true, "training logs the promotion and stat changes");
@@ -209,19 +223,24 @@ console.log("\n[6] Laboratory upgrades");
 {
     const engine = new GameEngine();
     engine.state.gold = 5000;
+    for (const id of ["res_improved_weapons", "res_improved_armor", "lab_tier_1", "sh_storage_1", "res_fury_spell"]) engine.acquireUpgrade(id);
     const baseAttack = engine.state.effectiveAttack(1);
     const baseDefense = engine.state.effectiveDefense(1);
+    engine.acquireUpgrade("res_improved_weapons");
     check(engine.buyUpgrade("res_improved_weapons"), "weapons starts as a regular upgrade");
     check(engine.state.logLines.at(-1) === "Laboratory starts upgrade: Improved Weapons (+1 attack for all).", "Laboratory logs the configured bonus");
+    engine.acquireUpgrade("res_improved_armor");
     check(engine.buyUpgrade("res_improved_armor"), "armor can build alongside weapons");
+    engine.acquireUpgrade("lab_tier_1");
     check(engine.buyUpgrade("lab_tier_1"), "laboratory tier can build alongside stat upgrades");
+    engine.acquireUpgrade("sh_storage_1");
     check(engine.buyUpgrade("sh_storage_1"), "another room can build concurrently");
     const gold = engine.state.gold;
     check(!engine.buyUpgrade("res_improved_weapons") && engine.state.gold === gold, "duplicate construction is rejected without charging");
     check(!engine.buyUpgrade("res_fury_spell"), "Fury requires completed tier and weapons upgrades");
     check(engine.state.effectiveAttack(1) === baseAttack, "unfinished upgrades grant no stats");
     const model = buildLaboratoryViewModel(engine);
-    check(model.upgrades.length === 4 && model.upgrades.filter(card => card.progress !== undefined).length === 3, "laboratory uses shared cards with concurrent progress");
+    check(model.upgrades.filter(card => !card.hidden).length === 4 && model.upgrades.filter(card => card.progress !== undefined).length === 3, "laboratory uses shared cards with concurrent progress");
     check(model.room.stats.some(stat => stat.id === 'active' && stat.value === '3'), "laboratory displays active upgrade count");
     check(!CONFIG.upgrades.some(def => def.id.startsWith('lab_eff')), "laboratory efficiency upgrades are absent");
     const weapons = engine.state.processes.find(p => p.type === 'upgrade' && p.upgradeId === 'res_improved_weapons')!;
@@ -234,6 +253,7 @@ console.log("\n[6] Laboratory upgrades");
     if (weapons.type === 'upgrade') completeUpgrade(engine.state, weapons);
     check(engine.state.towerXp === xp, "repeated completion cannot award XP twice");
     engine.forceCompleteProcess(engine.state.processes.find(p => p.type === 'upgrade' && p.upgradeId === 'lab_tier_1')!.id);
+    engine.acquireUpgrade("res_fury_spell");
     check(engine.buyUpgrade('res_fury_spell'), "Fury unlocks after both requirements complete");
     engine.forceCompleteProcess(engine.state.processes.find(p => p.type === 'upgrade' && p.upgradeId === 'res_fury_spell')!.id);
     check(engine.state.effectiveAttack(1) === baseAttack + 1 + 2, "Fury adds its bonus to the weapon bonus");
@@ -245,7 +265,9 @@ console.log("\n[6] Laboratory upgrades");
 {
     const engine = new GameEngine();
     engine.state.gold = 1000;
+    engine.acquireUpgrade("res_improved_weapons");
     engine.buyUpgrade('res_improved_weapons');
+    engine.acquireUpgrade("res_improved_armor");
     engine.buyUpgrade('res_improved_armor');
     engine.tick(CONFIG.constants.dayLengthRealSeconds / 24 * 6);
     check(engine.state.purchasedUpgrades.has('res_improved_weapons') && engine.state.purchasedUpgrades.has('res_improved_armor'), 'scheduler completes simultaneous Laboratory upgrades without manual completion');
@@ -278,13 +300,13 @@ console.log("\n[6] Laboratory upgrades");
     check(!requirementFailure(state, { type: 'missionCompleted', missionId }), "mission victory satisfies requirements");
     const def = CONFIG.upgrades.find(def => def.id === 'sh_storage_2')!;
     state.gold = 5000;
-    check(buildUpgradeLineViewModel(state, [def], '', def.name).disabledReason === upgradePurchaseFailure(state, def.id), "UI explains the same requirement enforced by purchase");
+    check(buildFixedUpgradeViewModels(state, [def], () => ({ icon: '' }))[0].disabledReason === upgradePurchaseFailure(state, def.id), "UI explains the same requirement enforced by purchase");
     check(!engine.buyUpgrade('unknown') && !engine.buyIncremental('unknown'), "unknown upgrade IDs safely fail");
 }
 
 // Pickup definitions are test fixtures only: shipping reward tables remain unchanged.
 {
-    const definition: UpgradeDef = { id: 'test_pickup_upgrade', room: 'laboratory', name: 'Pickup upgrade', description: 'Test', costGold: 20, durationHours: 1,
+    const definition: UpgradeDef = { id: 'test_pickup_upgrade', room: 'laboratory', name: 'Pickup upgrade', cardText: 'Test effect', description: 'Test', costGold: 20, durationHours: 1,
         availableAtStart: false, requirements: { type: 'flag', flag: 'ready' }, effect: { type: 'minionStat', stat: 'attack', value: 2 }, towerXp: 4 };
     const incremental = { ...CONFIG.incrementalUpgrades[0], id: 'test_pickup_repeatable', availableAtStart: false, requirements: { type: 'flag' as const, flag: 'ready' } };
     CONFIG.upgrades.push(definition);
@@ -296,7 +318,7 @@ console.log("\n[6] Laboratory upgrades");
         state.gold = 1000;
         const attack = state.effectiveAttack(1);
         check(!state.acquiredUpgrades.has(definition.id) && !engine.buyUpgrade(definition.id), "reward-only upgrades require acquisition");
-        check(CONFIG.upgrades.filter(def => def.availableAtStart !== false).every(def => state.acquiredUpgrades.has(def.id)), "existing upgrades remain acquired at game start");
+        check(state.acquiredUpgrades.size === 0, "all upgrades start undiscovered");
         check(!engine.acquireUpgrade('unknown'), "unknown pickups cannot unlock upgrades");
         while (state.stacks.length < state.storageSlots()) state.stacks.push({ id: state.genId('stack'), itemId: 'golden_cup', count: 10 });
         const slots = state.usedSlots();
@@ -330,21 +352,24 @@ console.log("\n[6] Laboratory upgrades");
 console.log("\n[7] Dungeon");
 {
     const engine = new GameEngine();
+    engine.acquireUpgrade("qt_bed");
     check(engine.buyIncremental("qt_bed"), "can build an extra bed to make room for a recruit");
     engine.forceCompleteProcess(findProcess(engine, "incrementalUpgrade").id);
     const popBefore = engine.state.minions.length;
     check(popBefore < engine.state.bedCount(), "population has room under the bed cap before recruiting");
 
-    check(admitPrisoner(engine.state, 2), "prisoner admitted into a free cell");
+    check(admitPrisoner(engine.state, { rank: 2 }), "prisoner admitted into a free cell");
     assignCells(engine.state, engine.state.hours);
     const process = findProcess(engine, "dungeon");
 
     engine.state.rng = () => 0; // forces the recruit branch (lowest-probability-ordered outcome)
     engine.forceCompleteProcess(process.id);
     engine.state.rng = Math.random;
+    check(engine.state.prisoners.length === 1 && engine.state.minions.length === popBefore, "completion waits for Claim");
+    check(engine.claimInterrogation(engine.state.prisoners[0].id), "interrogation result can be claimed");
 
     check(engine.state.minions.length === popBefore + 1, "a recruited prisoner joins the army when a bed is free");
-    check(engine.state.prisoners.length === 0, "the cell is freed once processing completes");
+    check(engine.state.prisoners.length === 0, "the cell is freed after Claim");
 }
 
 // --- 7b. Dungeon: recruitment is capped by bed count, not just cell availability ---
@@ -353,7 +378,7 @@ console.log("\n[7b] Dungeon population capped by bed count");
     const engine = new GameEngine();
     check(engine.state.minions.length === engine.state.bedCount(), "starting population already fills every starting bed");
 
-    check(admitPrisoner(engine.state, 1), "prisoner admitted into a free cell");
+    check(admitPrisoner(engine.state, { rank: 1 }), "prisoner admitted into a free cell");
     assignCells(engine.state, engine.state.hours);
     const process = findProcess(engine, "dungeon");
     const popBefore = engine.state.minions.length;
@@ -361,9 +386,11 @@ console.log("\n[7b] Dungeon population capped by bed count");
     engine.state.rng = () => 0; // would force the recruit branch if there were room
     engine.forceCompleteProcess(process.id);
     engine.state.rng = Math.random;
+    check(engine.state.prisoners.length === 1 && engine.state.minions.length === popBefore, "completion waits for Claim");
+    check(engine.claimInterrogation(engine.state.prisoners[0].id), "interrogation result can be claimed");
 
     check(engine.state.minions.length === popBefore, "no new minion joins once population is at the bed cap");
-    check(engine.state.prisoners.length === 0, "the prisoner is still released from the cell even though recruitment was blocked");
+    check(engine.state.prisoners.length === 0, "the prisoner leaves the cell after ransom when recruitment has no bed");
 }
 
 // --- 8. Storehouse sales ---
@@ -443,6 +470,7 @@ console.log("\n[11] Incremental upgrades");
     const engine = new GameEngine();
     const bedsBefore = engine.state.bedCount();
     const costBefore = nextCost("qt_bed", engine.state.incrementalLevel("qt_bed"));
+    engine.acquireUpgrade("qt_bed");
     check(engine.buyIncremental("qt_bed"), "can start building a Quarters bed");
     const process = findProcess(engine, "incrementalUpgrade");
     engine.forceCompleteProcess(process.id);
@@ -451,6 +479,30 @@ console.log("\n[11] Incremental upgrades");
     const costAfter = nextCost("qt_bed", engine.state.incrementalLevel("qt_bed"));
     const step = CONFIG.incrementalUpgrades.find(u => u.id === "qt_bed")!.costStepGold;
     check(costAfter === costBefore + step, "the next purchase costs exactly one more cost-step");
+    engine.state.gold = costAfter;
+    const bedCard = buildQuartersViewModel(engine).upgrades[0];
+    check(bedCard.title === 'Add bed' && bedCard.cardText === '+1 Bed'
+        && bedCard.canUpgrade && !bedCard.completed && bedCard.buttonLabel.includes(`🪙 ${costAfter}`),
+        "the bed card shows the same effect and the scaled purchase price after a build");
+}
+
+{
+    const engine = new GameEngine();
+    const state = engine.state;
+    state.gold = 1000;
+    engine.acquireUpgrade('dg_cell');
+    const startingCells = state.dungeonCellCount();
+    for (const [level, price, duration] of [[0, 50, 1], [1, 120, 3], [2, 190, 5]]) {
+        const gold = state.gold;
+        handleDungeonAction(engine, { type: 'upgradeRequested', upgradeId: 'dg_cell' });
+        const process = findProcess(engine, 'incrementalUpgrade');
+        check(state.gold === gold - price && process.endHour - process.startHour === duration,
+            `Dungeon cell purchase ${level + 1} uses the configured cost and time`);
+        engine.forceCompleteProcess(process.id);
+    }
+    const cards = buildDungeonViewModel(engine).upgrades.filter(card => !card.hidden);
+    check(state.dungeonCellCount() === startingCells + 3 && cards.length === 1 && cards[0].cardText === '+1 Cell'
+        && cards[0].canUpgrade && !cards[0].completed, 'the Dungeon keeps one repeatable Add cell card and adds a cell per build');
 }
 
 // --- 12. Injured+tired minion still rests when the infirmary is full (eviction-dodge fix) ---
@@ -570,6 +622,7 @@ console.log("\n[16] Training Hall: infinite training stations via incremental up
 {
     const engine = new GameEngine();
     const stationsBefore = engine.state.trainingStationCount();
+    engine.acquireUpgrade("th_station");
     check(engine.buyIncremental("th_station"), "can start building a Training Station");
     check(engine.state.logLines.at(-1) === "Training Hall starts upgrade: Add Training Station (+1 training station).", "repeatable upgrades log their effect");
     engine.forceCompleteProcess(findProcess(engine, "incrementalUpgrade").id);
@@ -646,7 +699,9 @@ console.log("\n[18] Configured rank stats and minion upgrade modifiers");
         const raid = findProcess(engine, 'raid');
         if (upgraded) {
             state.gold = 300;
+            engine.acquireUpgrade("res_improved_weapons");
             engine.buyUpgrade('res_improved_weapons');
+            engine.acquireUpgrade("res_improved_armor");
             engine.buyUpgrade('res_improved_armor');
             for (const process of state.processes.filter(process => process.type === 'upgrade')) engine.forceCompleteProcess(process.id);
         }
@@ -658,7 +713,7 @@ console.log("\n[18] Configured rank stats and minion upgrade modifiers");
             && firstTurn.includes(`${minion.id} 12 → ${upgraded ? 11 : 10} HP`),
             upgraded ? 'completed weapons and armor modify only minion combat stats' : 'both sides draw health and damage stats from their rank');
         const cards = buildLaboratoryViewModel(engine).upgrades;
-        check(cards.every(card => !/\b(attack|defense|health)\b/i.test(`${card.description} ${card.currentEffect} ${card.nextEffect}`)),
+        check(cards.every(card => !/\b(attack|defense|health)\b/i.test(`${card.description} ${card.cardText}`)),
             'Laboratory cards keep combat parameters hidden');
     }
     check(CONFIG.missions.every(m => m.description.trim().length > 0), 'every mission has a location description in data');
@@ -677,6 +732,8 @@ console.log("\n[19] Room slot presentation and roster training");
     check(filtered.items.length === 0 && filtered.vacantSlots === 3, 'filters do not turn hidden items into vacancies');
     const trainingUi = createTrainingHallUiState();
     engine.state.gold = 100000;
+    engine.state.acquiredUpgrades.add("th_unlock_1_2");
+    engine.state.purchasedUpgrades.add("th_unlock_1_2");
     let training = buildTrainingHallViewModel(engine, trainingUi);
     check(training.roster.length === engine.state.minions.length, 'training roster includes every minion');
     const minionId = training.roster[0].card.id;
@@ -943,6 +1000,222 @@ console.log("\n[25] Enabled mission groups and saved world selection");
     migrated.forceCompleteProcess(findProcess(migrated, 'raid').id);
     check(migrated.claimReport('t1_duskhollow') && migrated.state.missionState('t1_duskhollow') === 'LOCKED',
         "claiming an old raid releases the squad and retires the disabled mission");
+}
+
+
+console.log("\n[26] Interrogation claims and mission-configured upgrade rewards");
+{
+    const fresh = new GameEngine(new GameState(() => 0));
+    check(fresh.state.acquiredUpgrades.size === 0 && fresh.state.purchasedUpgrades.size === 0, 'fresh games start with no unlocked or built upgrades');
+    for (const def of CONFIG.upgrades) check(!fresh.buyUpgrade(def.id), `${def.id} cannot build before discovery`);
+    for (const def of CONFIG.incrementalUpgrades) check(!fresh.buyIncremental(def.id), `${def.id} repeatable upgrade requires discovery`);
+    const models = [buildDungeonViewModel(fresh), buildLaboratoryViewModel(fresh), buildQuartersViewModel(fresh),
+        buildInfirmaryViewModel(fresh), buildTrainingHallViewModel(fresh, createTrainingHallUiState()),
+        buildStorehouseViewModel(fresh, createStorehouseUiState()), buildWarRoomViewModel(fresh, createWarRoomUiState())];
+    check(models.every(model => model.upgrades.every(card => card.hidden)), 'all seven rooms hide undiscovered upgrade cards');
+    const upgradeIds = ['th_unlock_1_2', 'res_improved_weapons', 'qt_bed', 'dg_cell'];
+    for (const [index, mission] of CONFIG.missions.slice(0, 4).entries()) {
+        const engine = new GameEngine(new GameState(() => 0.99));
+        const state = engine.state;
+        state.gold = 1000;
+        check(state.villageState(mission.id).rewards.prisoners[0]?.upgradeId === upgradeIds[index], `${mission.name} guarantees its configured upgrade prisoner`);
+        state.villageState(mission.id).activeDefenderRanks = []; // isolate capture/claim from combat RNG
+        check(engine.launchRaid(mission.id, [state.minions[0].id]), 'test village raid launches');
+        const launched = serializeGame(state);
+        const raiding = new GameEngine(deserializeGame(launched)!);
+        raiding.forceCompleteProcess(findProcess(raiding, 'raid').id);
+        const reported = new GameEngine(deserializeGame(serializeGame(raiding.state))!);
+        check(reported.claimReport(mission.id), 'saved report transfers prisoner configuration to Dungeon');
+        const prisoner = reported.state.prisoners[0];
+        check(prisoner.upgradeId === upgradeIds[index] && !reported.claimInterrogation(prisoner.id), 'early Claim cannot grant the reward');
+        reported.state.rng = () => 0; // freeze a recruitment fallback beneath the guaranteed discovery
+        const pop = reported.state.minions.length;
+        reported.forceCompleteProcess(findProcess(reported, 'dungeon').id);
+        check(prisoner.outcome?.type === 'upgrade' && !reported.state.acquiredUpgrades.has(upgradeIds[index]), 'timer freezes reward without granting it');
+        check(freeCells(reported.state) === 0 && !admitPrisoner(reported.state, {rank:1}), 'ready prisoners retain their cells');
+        const ready = new GameEngine(deserializeGame(serializeGame(reported.state))!);
+        ready.state.rng = () => { throw new Error('Claim must not reroll'); };
+        check(buildDungeonViewModel(ready).cells[0].prisoner?.canClaim === true, 'ready prisoner exposes Claim after reload');
+        const gold = ready.state.gold, xp = ready.state.towerXp;
+        handleDungeonAction(ready, {type:'claimRequested', prisonerId:prisoner.id});
+        check(ready.state.acquiredUpgrades.has(upgradeIds[index]) && !ready.state.purchasedUpgrades.has(upgradeIds[index]), 'Claim unlocks construction without completing the upgrade');
+        check(ready.state.gold === gold && ready.state.towerXp === xp && ready.state.minions.length === pop, 'upgrade Claim spends nothing and never recruits or grants XP');
+        check(ready.state.prisoners.length === 0 && !ready.claimInterrogation(prisoner.id), 'Claim frees the cell exactly once');
+        check(buildInterrogationResultViewModel(ready)?.reward?.name !== undefined, 'result contains an upgrade reward card');
+        const room = [buildTrainingHallViewModel(ready, createTrainingHallUiState()), buildLaboratoryViewModel(ready), buildQuartersViewModel(ready), buildDungeonViewModel(ready)][index];
+        check(room.upgrades.filter(card => !card.hidden).length === 1, 'only the discovered card appears in its destination room');
+        const incremental = index >= 2;
+        check(incremental ? ready.buyIncremental(upgradeIds[index]) : ready.buyUpgrade(upgradeIds[index]), 'discovered upgrade can be constructed normally');
+        ready.forceCompleteProcess(findProcess(ready, incremental ? 'incrementalUpgrade' : 'upgrade').id);
+        check(index === 0 ? ready.state.isTrainingTransitionUnlocked(1) : index === 1 ? ready.state.effectiveAttack(1) === CONFIG.ranks[0].attack + 1
+            : index === 2 ? ready.state.bedCount() === CONFIG.startingBalance.beds + 1 : ready.state.dungeonCellCount() === CONFIG.startingBalance.dungeonCells + 1,
+            'construction applies the configured reward effect');
+        ready.dismissInterrogationResult();
+        ready.state.rng = () => 0.99;
+        admitPrisoner(ready.state, mission.prisoners[0]); assignCells(ready.state, ready.state.hours);
+        ready.forceCompleteProcess(findProcess(ready, 'dungeon').id);
+        ready.claimInterrogation(ready.state.prisoners[0].id);
+        check(ready.state.interrogationResult?.title === 'Prisoner died' && ready.state.minions.length === pop,
+            'repeat upgrade prisoners fall back to the saved death roll');
+    }
+    for (const mission of CONFIG.missions) for (const prisoner of mission.prisoners) {
+        check(prisoner.captureChance >= 0 && prisoner.captureChance <= 1 && prisoner.rank >= 1 && prisoner.rank <= CONFIG.ranks.length
+            && (!prisoner.upgradeId || [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades].some(def => def.id === prisoner.upgradeId)), 'mission prisoner data is valid');
+    }
+}
+console.log("\n[27] Regular prisoner outcomes and save migration");
+{
+    for (const [roll, expected] of [[0, 'recruit'], [0.99, 'death']] as const) {
+        const engine = new GameEngine();
+        engine.state.minions.pop();
+        const pop = engine.state.minions.length;
+        const prisoner = {rank:2};
+        check(admitPrisoner(engine.state, prisoner) && !admitPrisoner(engine.state, prisoner), 'admission reserves capacity before scheduling');
+        assignCells(engine.state, 0);
+        const processing = new GameEngine(deserializeGame(serializeGame(engine.state))!);
+        processing.state.rng = () => roll;
+        processing.tick(30 * CONFIG.constants.dayLengthRealSeconds / 24);
+        check(processing.state.prisoners[0].outcome?.type === expected && processing.state.minions.length === pop, 'scheduler prepares the configured outcome without consuming the prisoner');
+        const ready = new GameEngine(deserializeGame(serializeGame(processing.state))!);
+        const id = ready.state.prisoners[0].id;
+        ready.state.rng = () => { throw new Error('Saved results must not reroll'); };
+        check(ready.claimInterrogation(id), `saved ${expected} result is claimable`);
+        check(ready.state.minions.length === pop + (expected === 'recruit' ? 1 : 0), 'only recruitment adds a minion');
+        if (expected === 'recruit') check(ready.state.minions.at(-1)?.rank === 2 && ready.state.minions.at(-1)?.tired === true && ready.state.minions.at(-1)?.injured === true, 'recruit preserves rank and saved injury roll');
+        check(ready.state.prisoners.length === 0 && deserializeGame(serializeGame(ready.state))?.interrogationResult?.title === ready.state.interrogationResult?.title, 'claimed result persists and prisoner stays removed');
+    }
+    const engine = new GameEngine();
+    engine.acquireUpgrade('sh_storage_1'); engine.buyUpgrade('sh_storage_1');
+    engine.state.purchasedUpgrades.add('res_improved_weapons');
+    const old = JSON.parse(serializeGame(engine.state)); old.version = 3;
+    old.state.acquiredUpgrades = [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades].map(def => def.id);
+    old.state.villages.t1_millbrook.rewards.prisoners = [1];
+    old.state.prisoners = [{id:'prisoner_999',rank:2,processId:null}];
+    const migrated = deserializeGame(JSON.stringify(old))!;
+    check(!!migrated && migrated.acquiredUpgrades.size === 2 && migrated.acquiredUpgrades.has('sh_storage_1') && migrated.acquiredUpgrades.has('res_improved_weapons'), 'legacy migration retains constructed/running upgrades and removes old default availability');
+    check(migrated.prisoners[0].rank === 2 && migrated.villageState('t1_millbrook').rewards.prisoners[0].upgradeId === 'th_unlock_1_2', 'legacy prisoners and village stocks migrate to configured definitions');
+    const invalid = JSON.parse(serializeGame(migrated)); invalid.state.prisoners[0].outcome = {type:'upgrade',upgradeId:'unknown'};
+    check(deserializeGame(JSON.stringify(invalid)) === null, 'invalid pending rewards are rejected');
+}
+
+
+console.log("\n[28] Discovery fallback, capacity, and ransom");
+{
+    const ready = (engine: GameEngine, prisoner: {rank: number; upgradeId?: string; revealLocationId?: string}, roll = 0) => {
+        check(admitPrisoner(engine.state, prisoner), 'fallback fixture fits a cell');
+        assignCells(engine.state, engine.state.hours);
+        engine.state.rng = () => roll;
+        engine.forceCompleteProcess(findProcess(engine, 'dungeon').id);
+        return engine.state.prisoners.at(-1)!.id;
+    };
+    for (const rank of [1, 3, 5]) for (const roll of [0, 0.49]) {
+        const engine = new GameEngine();
+        const id = ready(engine, {rank}, roll);
+        const gold = engine.state.gold;
+        const saved = deserializeGame(serializeGame(engine.state))!;
+        const loaded = new GameEngine(saved);
+        saved.rng = () => { throw new Error('Claim must use stored random choices'); };
+        const expected = saved.prisoners[0].fallbackOutcome;
+        check(expected?.type === 'recruit', 'survival half prepares a recruitment attempt');
+        check(loaded.claimInterrogation(id), 'full population falls through to ransom');
+        const payout = saved.gold - gold;
+        check(payout >= Math.round(rank * 25 * 0.9) && payout <= Math.round(rank * 25 * 1.1)
+            && saved.interrogationResult?.gold === payout, 'ransom scales by rank with small saved random variation');
+        check(!loaded.claimInterrogation(id) && saved.gold === gold + payout, 'ransom is credited exactly once');
+    }
+    for (const roll of [0.5, 0.99]) {
+        const engine = new GameEngine(); const gold = engine.state.gold;
+        const id = ready(engine, {rank:2}, roll);
+        engine.claimInterrogation(id);
+        check(engine.state.interrogationResult?.title === 'Prisoner died' && engine.state.gold === gold,
+            'death remains 50% even when no recruitment bed is available');
+    }
+    const duplicate = new GameEngine();
+    duplicate.state.incrementalLevels.set('dg_cell', 1);
+    duplicate.state.minions.pop();
+    const first = ready(duplicate, {rank:1,upgradeId:'res_improved_weapons'});
+    const second = ready(duplicate, {rank:1,upgradeId:'res_improved_weapons'});
+    const pop = duplicate.state.minions.length;
+    check(duplicate.claimInterrogation(first), 'first duplicate grants the new upgrade');
+    check(!duplicate.claimInterrogation(second), 'an unread result cannot be overwritten by another Claim');
+    const roundtrip = new GameEngine(deserializeGame(serializeGame(duplicate.state))!);
+    check(buildInterrogationResultViewModel(roundtrip)?.reward?.name === 'Improved Weapons', 'unread popup result survives reload');
+    check(roundtrip.state.interrogationResult?.pausedBeforeClaim === false, 'unread result remembers the prior pause state across reload');
+    roundtrip.dismissInterrogationResult();
+    roundtrip.state.rng = () => { throw new Error('Duplicate fallback must not reroll'); };
+    check(roundtrip.claimInterrogation(second) && roundtrip.state.minions.length === pop + 1,
+        'upgrade acquired while waiting falls through to stored recruitment');
+    const capacity = new GameEngine(); capacity.state.incrementalLevels.set('dg_cell', 1); capacity.state.minions.pop();
+    const a = ready(capacity, {rank:1}), b = ready(capacity, {rank:1});
+    capacity.claimInterrogation(a); capacity.dismissInterrogationResult();
+    check(capacity.claimInterrogation(b) && capacity.state.interrogationResult?.title === 'Ransom received',
+        'a second recruit rechecks bed capacity at Claim');
+
+    const secret = new GameEngine(); secret.state.incrementalLevels.set('dg_cell', 1);
+    const location = 't2_thornwall';
+    const one = ready(secret, {rank:2,revealLocationId:location});
+    const two = ready(secret, {rank:2,revealLocationId:location});
+    const missionSelection = [...secret.state.selectedMissionIds].join(',');
+    check(secret.claimInterrogation(one) && secret.state.revealedLocations.has(location), 'first secret is recorded as revealed');
+    check(secret.state.logLines.at(-1)?.includes('Thornwall') === true && [...secret.state.selectedMissionIds].join(',') === missionSelection,
+        'secret describes its location without changing map availability');
+    secret.dismissInterrogationResult();
+    const reloaded = new GameEngine(deserializeGame(serializeGame(secret.state))!);
+    reloaded.state.rng = () => { throw new Error('Repeat secret fallback must not reroll'); };
+    check(reloaded.claimInterrogation(two) && reloaded.state.interrogationResult?.title === 'Ransom received',
+        'already revealed secrets fall through after reload');
+
+    const legacy = new GameEngine();
+    const id = ready(legacy, {rank:2,upgradeId:'res_improved_armor'});
+    const v4 = JSON.parse(serializeGame(legacy.state)); v4.version = 4;
+    delete v4.state.prisoners[0].fallbackOutcome;
+    const firstLoad = deserializeGame(JSON.stringify(v4))!, nextLoad = deserializeGame(JSON.stringify(v4))!;
+    check(firstLoad.acquiredUpgrades.size === legacy.state.acquiredUpgrades.size && firstLoad.prisoners[0].id === id
+        && JSON.stringify(firstLoad.prisoners[0].fallbackOutcome) === JSON.stringify(nextLoad.prisoners[0].fallbackOutcome),
+        'version 4 pending discoveries receive a stable fallback without losing progression');
+}
+
+console.log("\n[29] Dungeon cell upgrade save migration");
+{
+    const engine = new GameEngine(new GameState(() => 0));
+    const legacy = JSON.parse(serializeGame(engine.state));
+    const missionId = 't1_oakhollow';
+    legacy.version = 5;
+    legacy.state.hours = 2;
+    legacy.state.towerXp = 4;
+    legacy.state.acquiredUpgrades = ['dg_cell_1', 'dg_cell_2'];
+    legacy.state.purchasedUpgrades = ['dg_cell_1'];
+    legacy.state.processes = [{ id: 'upgrade_42', type: 'upgrade', startHour: 1, endHour: 4, upgradeId: 'dg_cell_2' }];
+    legacy.state.villages[missionId].rewards.prisoners = [{ rank: 1, upgradeId: 'dg_cell_1' }];
+    legacy.state.prisoners = [{ id: 'prisoner_43', rank: 1, processId: null, upgradeId: 'dg_cell_2',
+        outcome: { type: 'upgrade', upgradeId: 'dg_cell_2' }, fallbackOutcome: { type: 'recruit', injured: true, ransomGold: 27 } }];
+    legacy.state.interrogationResult = { title: 'Upgrade unlocked', message: 'Extra Cell I is available.', pausedBeforeClaim: false, upgradeId: 'dg_cell_1' };
+
+    const migrated = deserializeGame(JSON.stringify(legacy))!;
+    check(migrated.incrementalLevel('dg_cell') === 1 && migrated.dungeonCellCount() === CONFIG.startingBalance.dungeonCells + 1
+        && migrated.purchasedUpgrades.size === 0 && [...migrated.acquiredUpgrades].join(',') === 'dg_cell',
+        'legacy purchases and discoveries become levels of the repeatable cell upgrade');
+    const prisoner = migrated.prisoners[0];
+    check(prisoner.upgradeId === 'dg_cell' && prisoner.outcome?.type === 'upgrade' && prisoner.outcome.upgradeId === 'dg_cell'
+        && prisoner.fallbackOutcome?.type === 'recruit' && prisoner.fallbackOutcome.ransomGold === 27
+        && migrated.interrogationResult?.upgradeId === 'dg_cell' && migrated.villageState(missionId).rewards.prisoners[0]?.upgradeId === 'dg_cell',
+        'saved cell rewards use the new ID and keep their frozen prisoner outcomes');
+
+    const resumed = new GameEngine(deserializeGame(serializeGame(migrated))!);
+    const process = findProcess(resumed, 'incrementalUpgrade');
+    check(process.type === 'incrementalUpgrade' && process.id === 'upgrade_42' && process.upgradeId === 'dg_cell'
+        && process.startHour === 1 && process.endHour === 4
+        && !resumed.buyIncremental('dg_cell'), 'in-flight cell construction retains its original timer and blocks another purchase');
+    resumed.forceCompleteProcess(process.id);
+    check(resumed.state.incrementalLevel('dg_cell') === 2 && resumed.state.towerXp === 10
+        && nextCost('dg_cell', 2) === 190 && nextDuration('dg_cell', 2) === 5,
+        'legacy construction grants its original XP and advances the repeatable cost curve');
+
+    legacy.state.purchasedUpgrades.push('dg_cell_2');
+    legacy.state.processes = [];
+    const bothBuilt = deserializeGame(JSON.stringify(legacy))!;
+    check(bothBuilt.incrementalLevel('dg_cell') === 2 && bothBuilt.dungeonCellCount() === CONFIG.startingBalance.dungeonCells + 2,
+        'both old cell purchases contribute to capacity');
 }
 
 console.log(`\n== All ${passed} checks passed ==`);

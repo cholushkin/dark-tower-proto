@@ -19,7 +19,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "cobblestone", chance: 0.9, min: 3, max: 8 },
                 { itemId: "cow", chance: 0.3, min: 1, max: 1 },
             ],
-            prisonerChance: 0.5, prisonerCountRange: [1, 2], prisonerRankRange: [1, 1],
+            prisoners: [{ captureChance: 1, rank: 1, upgradeId: 'th_unlock_1_2' }],
         },
         {
             id: "t1_stonebridge", tier: 1, name: "Stonebridge Hamlet",
@@ -33,7 +33,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "silver_necklace", chance: 0.4, min: 1, max: 2 },
                 { itemId: "wheat_sack", chance: 0.6, min: 2, max: 5 },
             ],
-            prisonerChance: 0.55, prisonerCountRange: [1, 2], prisonerRankRange: [1, 2],
+            prisoners: [{ captureChance: 1, rank: 1, upgradeId: 'res_improved_weapons' }],
         },
         {
             id: "t1_fallowcreek", tier: 1, name: "Fallow Creek Farms",
@@ -47,7 +47,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "cow", chance: 0.5, min: 1, max: 2 },
                 { itemId: "leather_hide", chance: 0.5, min: 1, max: 3 },
             ],
-            prisonerChance: 0.5, prisonerCountRange: [1, 1], prisonerRankRange: [1, 1],
+            prisoners: [{ captureChance: 1, rank: 1, upgradeId: 'qt_bed' }],
         },
         {
             id: "t1_oakhollow", tier: 1, name: "Oakhollow Outpost",
@@ -61,7 +61,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "golden_cup", chance: 0.4, min: 1, max: 2 },
                 { itemId: "leather_hide", chance: 0.6, min: 2, max: 4 },
             ],
-            prisonerChance: 0.6, prisonerCountRange: [1, 2], prisonerRankRange: [1, 2],
+            prisoners: [{ captureChance: 1, rank: 1, upgradeId: 'dg_cell' }],
         },
         {
             id: "t1_duskhollow", tier: 1, name: "Duskhollow Mill",
@@ -75,7 +75,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "cobblestone", chance: 0.7, min: 2, max: 5 },
                 { itemId: "leather_hide", chance: 0.3, min: 1, max: 2 },
             ],
-            prisonerChance: 0.5, prisonerCountRange: [1, 2], prisonerRankRange: [1, 1],
+            prisoners: [{ captureChance: 0.5, rank: 1 }],
         },
         {
             id: "t1_cinderford", tier: 1, name: "Cinderford Crossing",
@@ -89,7 +89,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "golden_cup", chance: 0.3, min: 1, max: 1 },
                 { itemId: "cow", chance: 0.4, min: 1, max: 1 },
             ],
-            prisonerChance: 0.5, prisonerCountRange: [1, 2], prisonerRankRange: [1, 2],
+            prisoners: [{ captureChance: 0.5, rank: 1 }],
         },
         {
             id: "t1_wrenhaven", tier: 1, name: "Wrenhaven Watch",
@@ -103,7 +103,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "leather_hide", chance: 0.55, min: 2, max: 4 },
                 { itemId: "enchanted_gem", chance: 0.12, min: 1, max: 1 },
             ],
-            prisonerChance: 0.55, prisonerCountRange: [1, 2], prisonerRankRange: [1, 2],
+            prisoners: [{ captureChance: 0.55, rank: 1 }],
         },
         {
             id: "t1_greyshore", tier: 1, name: "Greyshore Landing",
@@ -117,7 +117,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "iron_ore", chance: 0.85, min: 3, max: 7 },
                 { itemId: "enchanted_gem", chance: 0.18, min: 1, max: 1 },
             ],
-            prisonerChance: 0.55, prisonerCountRange: [1, 3], prisonerRankRange: [1, 2],
+            prisoners: [{ captureChance: 0.55, rank: 1 }],
         },
         {
             id: "t1_ashford", tier: 1, name: "Ashford Crossroads",
@@ -131,7 +131,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "cobblestone", chance: 0.8, min: 2, max: 6 },
                 { itemId: "honey_jar", chance: 0.4, min: 1, max: 3 },
             ],
-            prisonerChance: 0.5, prisonerCountRange: [1, 2], prisonerRankRange: [1, 1],
+            prisoners: [{ captureChance: 0.5, rank: 1 }],
         },
         {
             id: "t1_foxglen", tier: 1, name: "Foxglen Thicket",
@@ -145,7 +145,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "iron_ore", chance: 0.7, min: 2, max: 5 },
                 { itemId: "silver_chalice", chance: 0.25, min: 1, max: 1 },
             ],
-            prisonerChance: 0.55, prisonerCountRange: [1, 2], prisonerRankRange: [1, 2],
+            prisoners: [{ captureChance: 0.55, rank: 1 }],
         },
         {
             id: "t2_ravenswood", tier: 2, name: "Ravenswood Keep",
@@ -159,7 +159,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "enchanted_gem", chance: 0.3, min: 1, max: 2 },
                 { itemId: "silver_necklace", chance: 0.6, min: 2, max: 4 },
             ],
-            prisonerChance: 0.55, prisonerCountRange: [1, 3], prisonerRankRange: [2, 3],
+            prisoners: [{ captureChance: 0.55, rank: 2, revealLocationId: 't2_thornwall' }],
         },
         {
             id: "t2_thornwall", tier: 2, name: "Thornwall Garrison",
@@ -173,7 +173,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "golden_cup", chance: 0.5, min: 1, max: 3 },
                 { itemId: "enchanted_gem", chance: 0.25, min: 1, max: 1 },
             ],
-            prisonerChance: 0.6, prisonerCountRange: [1, 3], prisonerRankRange: [2, 4],
+            prisoners: [{ captureChance: 0.6, rank: 2 }],
         },
         {
             id: "t2_blackmire", tier: 2, name: "Blackmire Citadel",
@@ -187,7 +187,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "enchanted_gem", chance: 0.4, min: 2, max: 3 },
                 { itemId: "cobblestone", chance: 0.9, min: 5, max: 15 },
             ],
-            prisonerChance: 0.65, prisonerCountRange: [1, 4], prisonerRankRange: [3, 5],
+            prisoners: [{ captureChance: 0.65, rank: 3 }],
         },
         {
             id: "t2_hollowfen", tier: 2, name: "Hollowfen Marsh",
@@ -201,7 +201,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "enchanted_gem", chance: 0.3, min: 1, max: 2 },
                 { itemId: "iron_ore", chance: 0.85, min: 4, max: 9 },
             ],
-            prisonerChance: 0.55, prisonerCountRange: [1, 3], prisonerRankRange: [2, 4],
+            prisoners: [{ captureChance: 0.55, rank: 2 }],
         },
         {
             id: "t2_ironspire", tier: 2, name: "Ironspire Bastion",
@@ -215,7 +215,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "ancient_crown", chance: 0.22, min: 1, max: 1 },
                 { itemId: "enchanted_gem", chance: 0.35, min: 1, max: 2 },
             ],
-            prisonerChance: 0.6, prisonerCountRange: [1, 3], prisonerRankRange: [3, 4],
+            prisoners: [{ captureChance: 0.6, rank: 3 }],
         },
         {
             id: "t2_wyrmscar", tier: 2, name: "Wyrmscar Hold",
@@ -229,7 +229,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "enchanted_gem", chance: 0.42, min: 2, max: 3 },
                 { itemId: "cobblestone", chance: 0.9, min: 6, max: 16 },
             ],
-            prisonerChance: 0.65, prisonerCountRange: [1, 4], prisonerRankRange: [3, 5],
+            prisoners: [{ captureChance: 0.65, rank: 3 }],
         },
         {
             id: "t2_stormgate", tier: 2, name: "Stormgate Watch",
@@ -243,7 +243,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "enchanted_gem", chance: 0.3, min: 1, max: 2 },
                 { itemId: "iron_ore", chance: 0.85, min: 4, max: 8 },
             ],
-            prisonerChance: 0.6, prisonerCountRange: [1, 3], prisonerRankRange: [2, 4],
+            prisoners: [{ captureChance: 0.6, rank: 2 }],
         },
         {
             id: "t2_direwood", tier: 2, name: "Direwood Thicket",
@@ -257,7 +257,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "golden_cup", chance: 0.5, min: 1, max: 2 },
                 { itemId: "silver_necklace", chance: 0.5, min: 1, max: 3 },
             ],
-            prisonerChance: 0.6, prisonerCountRange: [1, 3], prisonerRankRange: [2, 4],
+            prisoners: [{ captureChance: 0.6, rank: 2 }],
         },
         {
             id: "t2_cragmoor", tier: 2, name: "Cragmoor Reach",
@@ -271,7 +271,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "obsidian_shard", chance: 0.8, min: 4, max: 10 },
                 { itemId: "enchanted_gem", chance: 0.35, min: 1, max: 2 },
             ],
-            prisonerChance: 0.62, prisonerCountRange: [1, 4], prisonerRankRange: [3, 5],
+            prisoners: [{ captureChance: 0.62, rank: 3 }],
         },
         {
             id: "t2_saltmere", tier: 2, name: "Saltmere Shoals",
@@ -285,7 +285,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "ancient_crown", chance: 0.3, min: 1, max: 2 },
                 { itemId: "cobblestone", chance: 0.9, min: 6, max: 16 },
             ],
-            prisonerChance: 0.65, prisonerCountRange: [1, 4], prisonerRankRange: [3, 5],
+            prisoners: [{ captureChance: 0.65, rank: 3 }],
         },
         {
             id: "t3_duskfall_spire", tier: 3, name: "Duskfall Spire",
@@ -299,7 +299,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "ruby_amulet", chance: 0.35, min: 1, max: 2 },
                 { itemId: "mithril_ingot", chance: 0.5, min: 2, max: 4 },
             ],
-            prisonerChance: 0.55, prisonerCountRange: [1, 3], prisonerRankRange: [3, 4],
+            prisoners: [{ captureChance: 0.55, rank: 3 }],
         },
         {
             id: "t3_ironvault_depths", tier: 3, name: "Ironvault Depths",
@@ -313,7 +313,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "obsidian_shard", chance: 0.8, min: 5, max: 12 },
                 { itemId: "steel_sword", chance: 0.4, min: 1, max: 2 },
             ],
-            prisonerChance: 0.6, prisonerCountRange: [1, 3], prisonerRankRange: [3, 5],
+            prisoners: [{ captureChance: 0.6, rank: 3 }],
         },
         {
             id: "t3_crimson_hollow", tier: 3, name: "Crimson Hollow",
@@ -327,7 +327,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "war_banner", chance: 0.3, min: 1, max: 1 },
                 { itemId: "honey_jar", chance: 0.5, min: 2, max: 5 },
             ],
-            prisonerChance: 0.58, prisonerCountRange: [1, 3], prisonerRankRange: [3, 4],
+            prisoners: [{ captureChance: 0.58, rank: 3 }],
         },
         {
             id: "t3_wraithmoor", tier: 3, name: "Wraithmoor",
@@ -341,7 +341,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "goat", chance: 0.4, min: 1, max: 1 },
                 { itemId: "obsidian_shard", chance: 0.7, min: 4, max: 10 },
             ],
-            prisonerChance: 0.6, prisonerCountRange: [1, 4], prisonerRankRange: [3, 5],
+            prisoners: [{ captureChance: 0.6, rank: 3 }],
         },
         {
             id: "t3_cindermaw_pit", tier: 3, name: "Cindermaw Pit",
@@ -355,7 +355,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "steel_sword", chance: 0.5, min: 1, max: 3 },
                 { itemId: "mithril_ingot", chance: 0.6, min: 2, max: 5 },
             ],
-            prisonerChance: 0.62, prisonerCountRange: [1, 4], prisonerRankRange: [3, 5],
+            prisoners: [{ captureChance: 0.62, rank: 3 }],
         },
         {
             id: "t3_thornspire_keep", tier: 3, name: "Thornspire Keep",
@@ -369,7 +369,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "war_banner", chance: 0.45, min: 1, max: 2 },
                 { itemId: "silver_chalice", chance: 0.4, min: 1, max: 2 },
             ],
-            prisonerChance: 0.63, prisonerCountRange: [1, 4], prisonerRankRange: [4, 5],
+            prisoners: [{ captureChance: 0.63, rank: 4 }],
         },
         {
             id: "t3_frostfang_citadel", tier: 3, name: "Frostfang Citadel",
@@ -383,7 +383,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "obsidian_shard", chance: 0.85, min: 5, max: 12 },
                 { itemId: "honey_jar", chance: 0.5, min: 2, max: 5 },
             ],
-            prisonerChance: 0.64, prisonerCountRange: [2, 4], prisonerRankRange: [4, 5],
+            prisoners: [{ captureChance: 0.64, rank: 4 }],
         },
         {
             id: "t3_blightwater_sanctum", tier: 3, name: "Blightwater Sanctum",
@@ -397,7 +397,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "mithril_ingot", chance: 0.65, min: 2, max: 5 },
                 { itemId: "goat", chance: 0.4, min: 1, max: 1 },
             ],
-            prisonerChance: 0.65, prisonerCountRange: [2, 4], prisonerRankRange: [4, 5],
+            prisoners: [{ captureChance: 0.65, rank: 4 }],
         },
         {
             id: "t3_voidscar_abyss", tier: 3, name: "Voidscar Abyss",
@@ -411,7 +411,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "war_banner", chance: 0.5, min: 1, max: 2 },
                 { itemId: "steel_sword", chance: 0.55, min: 1, max: 3 },
             ],
-            prisonerChance: 0.66, prisonerCountRange: [2, 5], prisonerRankRange: [4, 5],
+            prisoners: [{ captureChance: 0.66, rank: 4 }],
         },
         {
             id: "t3_the_shattered_throne", tier: 3, name: "The Shattered Throne",
@@ -425,7 +425,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "silver_chalice", chance: 0.55, min: 1, max: 3 },
                 { itemId: "obsidian_shard", chance: 0.9, min: 6, max: 14 },
             ],
-            prisonerChance: 0.68, prisonerCountRange: [2, 5], prisonerRankRange: [4, 5],
+            prisoners: [{ captureChance: 0.68, rank: 4 }],
         },
     ],
 };

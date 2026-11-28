@@ -2,7 +2,7 @@ import { buildMinionCard } from '../../minionCard';
 import type { GameEngine } from '../../../engine/GameEngine';
 import type { MinionConditionDisplay } from '../../components/MinionComponent/MinionComponent.types';
 import { asset } from '../assets';
-import { buildIncrementalUpgradeViewModel, fmtHours, incrementalUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { InfirmaryAction, InfirmaryViewModel } from './InfirmaryViewModel';
 
@@ -12,6 +12,7 @@ const bedImage = asset('slots/slot-infirmary.webp');
 export function buildInfirmaryViewModel(engine: GameEngine): InfirmaryViewModel {
   const state = engine.state;
   const upgrades = incrementalUpgradeDefs('infirmary').map(def => buildIncrementalUpgradeViewModel(state, def, '💗'));
+  upgrades.push(...buildFixedUpgradeViewModels(state, roomUpgradeDefs('infirmary'), () => ({ icon: '⏱️' })));
 
   const total = state.treatmentBedCount();
   const treatmentProcesses = state.processes.filter(p => p.type === 'treatment');
@@ -65,7 +66,7 @@ export function buildInfirmaryViewModel(engine: GameEngine): InfirmaryViewModel 
 export function handleInfirmaryAction(engine: GameEngine, action: InfirmaryAction): void {
   switch (action.type) {
     case 'upgradeRequested':
-      engine.buyIncremental(action.upgradeId);
+      requestRoomUpgrade(engine, 'infirmary', action.upgradeId);
       return;
   }
 }

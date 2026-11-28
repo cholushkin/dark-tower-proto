@@ -54,7 +54,7 @@ export function mountBattleVisualizationView(
   host: HTMLElement, model: BattleVisualizationViewModel, onClose: () => void,
 ): { destroy(): void } {
   const backdrop = element('div', 'dt-battle__backdrop');
-  const frame = createPopupFrame({ title: 'Battle Replay', modifier: 'battle', caption: 'plain', onClose });
+  const frame = createPopupFrame({ title: 'Battle Replay', modifier: 'battle', onClose });
   const close = frame.close!;
   const battlefield = element('div', 'dt-battle__field');
   const landscape = element('img', 'dt-battle__landscape');

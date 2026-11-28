@@ -54,11 +54,14 @@ with one implementation-only mechanic discovered during the architecture audit.
 
 ### Dungeon outcome split and duration scaling
 
-- **Decision:** base `{recruit 60%, interrogate 15%, death 25%}`, shifted by prisoner Rank (higher
-  Rank → harder to recruit, more likely to die) and by Recruitment Efficiency. Processing duration
-  scales up with Rank, down with Torture Efficiency.
-- **Status:** prototype default — design doc §11/§12 explicitly says the exact adjustment
-  functions and normalization are not final balancing values.
+- **Status:** Superseded by mission-authored prisoner definitions and manual interrogation Claim. See design §4.6 and §11 for the current contract and provisional formulas.
+
+### Interrogation reward rollout and save compatibility
+
+- **Decision:** Implement mission prisoner rewards and manual Claim from design §4.6. The first four villages provide upgrade prisoners; Ravenswood demonstrates a named secret. Upgrade catalogs are authored in `src/data/upgrades.ts`.
+- **Adopted:** Discovery → 50/50 recruitment/death → ransom fallback, with duplicate discovery checks at Claim. Results are shown in a popup and removed from the room's main content. Starting upgrades remain locked.
+- **Prototype defaults:** Ransom tuning is documented in design §11. Freeze fallback random choices at completion even for discovery prisoners. Version 5 saves retain unread popups and revealed-location IDs; legacy ready results lacking fallback rolls receive stable choices derived from prisoner IDs. Version 4 acquisition survives; older saves retain completed/running upgrades while former default availability is removed.
+- **Status:** Current user-requested rules are adopted for this iteration; ransom balance, content distribution, and legacy migration details remain prototype defaults.
 
 ### Payday window
 
@@ -82,7 +85,7 @@ with one implementation-only mechanic discovered during the architecture audit.
 - **Context:** design doc Minions section notes "no confirmed hard population cap"; §12 explicitly
   calls this out as a final-game decision that still needs to be made.
 - **Decision:** the prototype caps total population at current Quarters bed count (`bedCount()`),
-  checked when a prisoner would convert to a minion; a prisoner who would exceed that cap is
+  checked when a recruitment result is Claimed; a prisoner who would exceed that cap is
   released instead of recruited (`src/systems/dungeon.ts`).
 - **Status:** prototype default, **explicitly not adopted** for the final design per §12. Revisit
   when the design doc resolves whether to keep a hard cap or rely solely on the two-day

@@ -1,7 +1,15 @@
+import { loadGame } from './systems/save';
 import { App } from './ui/App';
+import { mountStartupView } from './ui/screens/startup/StartupView';
 import './ui/theme/tokens.css';
 
-// The game is driven by the App controller (src/ui/App.ts), which composes the full-HD shell,
-// the shared ViewModelsProto-derived components, and per-screen adapters.
-const app = document.getElementById('app')!;
-new App(app);
+const root = document.getElementById('app')!;
+const savedGame = loadGame();
+
+if (savedGame) {
+  mountStartupView(root, action => {
+    new App(root, action === 'load' ? savedGame : undefined);
+  });
+} else {
+  new App(root);
+}

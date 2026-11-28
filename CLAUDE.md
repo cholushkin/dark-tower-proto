@@ -77,8 +77,9 @@ nothing about `src/ui/*`; verify UI changes by actually running `npm run dev` in
 - UI screens follow the View / ViewModel / Adapter triad per room (see any
   `src/ui/screens/<room>/` folder). `View` never imports `GameEngine`; `Adapter` is the only file
   that bridges engine state to a ViewModel and actions back to engine calls.
-- `src/data/config.ts` is the single source of truth for tunable content. Adding a mission/item/
-  upgrade is a data-only edit unless it needs a new `UpgradeEffect` or `Process` type.
+- `src/data/config.ts` composes tunable content. Author upgrade definitions in `src/data/upgrades.ts`
+  and missions in `src/data/worlds/`. Adding content is data-only unless it needs a new
+  `UpgradeEffect` or `Process` type.
 - Comments: only where this repo's broader convention already applies — explain non-obvious *why*,
   never task/session history or design-doc section numbers as the comment's subject.
 

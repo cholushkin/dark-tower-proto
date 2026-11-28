@@ -11,12 +11,12 @@ export function mountUpgradeCard(host: HTMLElement, initial: Readonly<UpgradeCar
   root.className = 'dt-upgrade';
   root.innerHTML = `
     <button type="button" class="dt-upgrade__info" aria-label="Upgrade information" aria-describedby="${tooltipId}">i<span id="${tooltipId}" class="dt-upgrade__description" role="tooltip"></span></button>
+    <span class="dt-upgrade__check" role="img" aria-label="Completed" hidden>✓</span>
     <div class="dt-upgrade__icon" aria-hidden="true"></div>
     <div class="dt-upgrade__name"></div>
     <div class="dt-upgrade__divider"></div>
-    <div class="dt-upgrade__levels"><span class="dt-upgrade__level-from"></span><span class="dt-upgrade__arrow">➜</span><span class="dt-upgrade__level-to"></span></div>
-    <div class="dt-upgrade__effects"><span class="dt-upgrade__effect-from"></span><span class="dt-upgrade__arrow">➜</span><span class="dt-upgrade__effect-to"></span></div>
-    <div class="dt-upgrade__bottom"><button type="button" class="dt-upgrade__button"><span class="dt-upgrade__label"></span><span class="dt-upgrade__progress" hidden><span class="dt-upgrade__fill"></span><span class="dt-upgrade__remaining"></span></span></button><div class="dt-upgrade__status"></div></div>
+    <div class="dt-upgrade__text"></div>
+    <div class="dt-upgrade__bottom"><button type="button" class="dt-upgrade__button"><span class="dt-upgrade__label"></span><span class="dt-upgrade__progress" hidden><span class="dt-upgrade__fill"></span><span class="dt-upgrade__remaining"></span></span></button></div>
   `;
   const get = (selector: string): HTMLElement => {
     const element = root.querySelector<HTMLElement>(selector);
@@ -56,20 +56,17 @@ export function mountUpgradeCard(host: HTMLElement, initial: Readonly<UpgradeCar
       icon.replaceChildren(image);
     } else icon.textContent = model.icon;
     get('.dt-upgrade__name').textContent = model.title;
-    get('.dt-upgrade__level-from').textContent = model.currentLevel;
-    get('.dt-upgrade__level-to').textContent = model.nextLevel;
-    get('.dt-upgrade__effect-from').textContent = model.currentEffect;
-    get('.dt-upgrade__effect-to').textContent = model.nextEffect;
-    get('.dt-upgrade__status').textContent = model.statusText ?? '';
+    get('.dt-upgrade__text').textContent = model.cardText;
+    get('.dt-upgrade__check').hidden = !model.completed;
+    get('.dt-upgrade__bottom').hidden = model.completed;
     get('.dt-upgrade__label').textContent = model.buttonLabel;
-    description.textContent = model.description ?? '';
+    description.textContent = model.description;
     info.setAttribute('aria-label', `About ${model.title}`);
     get('.dt-upgrade__progress').hidden = model.progress === undefined;
     get('.dt-upgrade__fill').style.width = String((model.progress ?? 0) * 100) + '%';
     get('.dt-upgrade__remaining').textContent = model.remainingLabel ?? '';
     button.disabled = !model.canUpgrade;
     button.title = !model.canUpgrade ? (model.disabledReason ?? 'Upgrade unavailable') : '';
-    root.classList.toggle('dt-upgrade--disabled', !model.canUpgrade);
   }
   host.replaceChildren(root);
   setModel(initial);

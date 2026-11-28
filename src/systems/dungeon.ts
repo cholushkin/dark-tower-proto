@@ -1,28 +1,23 @@
 import { CONFIG } from "../data/config";
+import type { PrisonerDef } from "../data/types";
 import type { GameState } from "../model/GameState";
-import type { DungeonProcess, Prisoner } from "../model/types";
+import type { DungeonProcess, PrisonerFallbackOutcome, PrisonerOutcome } from "../model/types";
+import { creditGold } from "./economy";
 import { markWaitingIfIdle } from "./recovery";
 
-function occupiedCells(state: GameState): number {
-    return state.prisoners.filter(p => p.processId !== null).length;
-}
-
 export function freeCells(state: GameState): number {
-    return state.dungeonCellCount() - occupiedCells(state);
+    return Math.max(0, state.dungeonCellCount() - state.prisoners.length);
 }
 
-export function admitPrisoner(state: GameState, rank: number): boolean {
+export function admitPrisoner(state: GameState, definition: PrisonerDef): boolean {
     if (freeCells(state) <= 0) return false;
-    const prisoner: Prisoner = { id: state.genId("prisoner"), rank, processId: null };
-    state.prisoners.push(prisoner);
+    state.prisoners.push({ ...definition, id: state.genId("prisoner"), processId: null });
     return true;
 }
 
-/** Starts processing for any waiting prisoner once a cell is free (§4.6: "starts automatically"). */
 export function assignCells(state: GameState, now: number): void {
     for (const prisoner of state.prisoners) {
-        if (prisoner.processId !== null) continue;
-        if (freeCells(state) <= 0) break;
+        if (prisoner.processId !== null || prisoner.outcome) continue;
         const duration = CONFIG.constants.dungeonBaseDurationHours *
             (1 + 0.15 * (prisoner.rank - 1)) * state.tortureEfficiencyMultiplier();
         const process: DungeonProcess = {
@@ -34,43 +29,79 @@ export function assignCells(state: GameState, now: number): void {
     }
 }
 
-function rollOutcome(state: GameState, rank: number): "recruit" | "interrogate" | "death" {
-    const base = CONFIG.constants.dungeonOutcomeBase;
-    const bonus = state.recruitmentEfficiencyBonus();
-    const recruit = clamp(base.recruit - 0.08 * (rank - 1) + bonus, 0.05, 0.95);
-    const death = clamp(base.death + 0.05 * (rank - 1) - bonus * 0.3, 0.05, 0.9);
-    const interrogate = Math.max(0, 1 - recruit - death);
-    const total = recruit + death + interrogate;
-    const roll = state.rng() * total;
-    if (roll < recruit) return "recruit";
-    if (roll < recruit + interrogate) return "interrogate";
-    return "death";
+export function ransomGold(rank: number, roll: number): number {
+    const { prisonerRansomGoldPerRank: perRank, prisonerRansomVariation: variation } = CONFIG.constants;
+    return Math.max(1, Math.round(rank * perRank * (1 - variation + Math.min(1, Math.max(0, roll)) * 2 * variation)));
 }
 
-function clamp(v: number, min: number, max: number): number {
-    return Math.min(max, Math.max(min, v));
+function rollFallback(state: GameState, rank: number): PrisonerFallbackOutcome {
+    if (state.rng() >= 1 - CONFIG.constants.prisonerDeathChance) return { type: 'death' };
+    return {
+        type: 'recruit', injured: state.rng() < CONFIG.constants.recruitedInjuredChance,
+        ransomGold: ransomGold(rank, state.rng()),
+    };
 }
 
-export function completeDungeonProcess(state: GameState, process: DungeonProcess, now: number): void {
+function discovery(state: GameState, prisoner: PrisonerDef): PrisonerOutcome | undefined {
+    if (prisoner.upgradeId && !state.acquiredUpgrades.has(prisoner.upgradeId)
+        && [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades].some(def => def.id === prisoner.upgradeId)) {
+        return { type: 'upgrade', upgradeId: prisoner.upgradeId };
+    }
+    if (prisoner.revealLocationId && !state.revealedLocations.has(prisoner.revealLocationId)) {
+        return { type: 'reveal', locationId: prisoner.revealLocationId };
+    }
+    return undefined;
+}
+
+/** Freeze all random choices, including a duplicate-discovery fallback. Claim checks current eligibility. */
+export function completeDungeonProcess(state: GameState, process: DungeonProcess): void {
     const prisoner = state.prisoners.find(p => p.id === process.prisonerId);
-    state.prisoners = state.prisoners.filter(p => p.id !== process.prisonerId);
-    if (!prisoner) return;
+    if (!prisoner || prisoner.outcome || prisoner.processId !== process.id) return;
+    prisoner.fallbackOutcome = rollFallback(state, prisoner.rank);
+    prisoner.outcome = discovery(state, prisoner) ?? prisoner.fallbackOutcome;
+    prisoner.processId = null;
+    state.log(`Interrogation of a Rank ${prisoner.rank} prisoner is complete. Claim the result in the Dungeon.`);
+}
 
-    const outcome = rollOutcome(state, prisoner.rank);
-    if (outcome === "recruit" && state.minions.length >= state.bedCount()) {
-        state.log(`A Rank ${prisoner.rank} prisoner was ready to join, but the tower has no free beds for them — they were released instead.`);
-    } else if (outcome === "recruit") {
-        const injured = state.rng() < CONFIG.constants.recruitedInjuredChance;
+export function claimInterrogation(state: GameState, prisonerId: string, now: number): boolean {
+    if (state.gameOver || state.interrogationResult) return false;
+    const prisoner = state.prisoners.find(p => p.id === prisonerId);
+    if (!prisoner?.outcome || !prisoner.fallbackOutcome) return false;
+    // Another prisoner may have granted the same discovery while this result waited for Claim.
+    const outcome = discovery(state, prisoner) ?? prisoner.fallbackOutcome;
+    let title: string;
+    let message: string;
+    let gold: number | undefined;
+    if (outcome.type === 'upgrade') {
+        const upgrade = [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades].find(def => def.id === outcome.upgradeId)!;
+        state.acquireUpgrade(upgrade.id);
+        title = 'Upgrade unlocked';
+        message = `The prisoner shared their knowledge. ${upgrade.name} is now available to build in its room.`;
+    } else if (outcome.type === 'recruit' && state.minions.length >= state.bedCount()) {
+        gold = outcome.ransomGold;
+        creditGold(state, gold);
+        title = 'Ransom received';
+        message = `There was no room in the Quarters for the Rank ${prisoner.rank} prisoner. They paid ${gold} gold in ransom and left the tower.`;
+    } else if (outcome.type === 'recruit') {
         const minion = {
-            id: state.genId("minion"), rank: prisoner.rank,
-            tired: true, injured, activity: { type: "idle" as const }, waitingSince: null,
+            id: state.genId('minion'), rank: prisoner.rank,
+            tired: true, injured: outcome.injured, activity: { type: 'idle' as const }, waitingSince: null,
         };
         state.minions.push(minion);
         markWaitingIfIdle(state, minion, now);
-        state.log(`A Rank ${prisoner.rank} prisoner was recruited into the army.`);
-    } else if (outcome === "interrogate") {
-        state.log(`A Rank ${prisoner.rank} prisoner revealed secrets under interrogation.`);
+        title = 'Prisoner recruited';
+        message = `A Rank ${prisoner.rank} prisoner joined the army, tired${outcome.injured ? ' and injured' : ''}.`;
+    } else if (outcome.type === 'reveal') {
+        state.revealedLocations.add(outcome.locationId);
+        const location = CONFIG.missions.find(mission => mission.id === outcome.locationId)?.name ?? outcome.locationId;
+        title = 'Secret location revealed';
+        message = `The prisoner revealed a secret location: ${location}.`;
     } else {
-        state.log(`A Rank ${prisoner.rank} prisoner died during processing.`);
+        title = 'Prisoner died';
+        message = `A Rank ${prisoner.rank} prisoner died during interrogation.`;
     }
+    state.prisoners = state.prisoners.filter(p => p.id !== prisonerId);
+    state.interrogationResult = { title, message, upgradeId: outcome.type === 'upgrade' ? outcome.upgradeId : undefined, gold, pausedBeforeClaim: state.paused };
+    state.log(message);
+    return true;
 }

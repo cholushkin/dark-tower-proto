@@ -43,7 +43,7 @@ export function buildRaidReportViewModel(engine: GameEngine, missionId: string):
     };
   });
 
-  const prisoners = draft.prisonersFound.map((rank, index) => prisonerViewModel(rank, index));
+  const prisoners = draft.prisonersFound.map((prisoner, index) => prisonerViewModel(prisoner.rank, index));
 
   const minions: MinionComponentViewModel[] = draft.squad.map(minionId => {
     const minion = state.findMinion(minionId);

@@ -1,12 +1,11 @@
 import { WEATHER } from '../../data/weather';
-import type { MissionDef } from '../../data/types';
+import type { IncrementalUpgradeDef, MissionDef, RoomId, UpgradeDef } from '../../data/types';
 import type { ItemIcon } from '../components/ItemTile/ItemTile.types';
 import { CONFIG } from '../../data/config';
-import type { RoomId, UpgradeDef, UpgradeEffect } from '../../data/types';
+import type { GameEngine } from '../../engine/GameEngine';
 import type { GameState } from '../../model/GameState';
-import { canPurchaseUpgrade, isUpgradeInProgress, upgradePurchaseFailure } from '../../systems/upgrades';
-import { canPurchaseIncremental, incrementalPurchaseFailure, isIncrementalInProgress, nextCost, nextDuration } from '../../systems/incrementalUpgrades';
-import type { IncrementalUpgradeDef } from '../../data/types';
+import { upgradePurchaseFailure } from '../../systems/upgrades';
+import { incrementalPurchaseFailure, nextCost, nextDuration } from '../../systems/incrementalUpgrades';
 import type { UpgradeCardViewModel } from '../components/UpgradeCard/UpgradeCard.types';
 import { asset } from './assets';
 
@@ -20,99 +19,58 @@ export function pct(v: number): string {
   return `${Math.round(v * 100)}%`;
 }
 
-export function effectLabel(effect: UpgradeEffect): string {
-  switch (effect.type) {
-    case 'storageSlots': return `+${effect.amount} slots`;
-    case 'saleEfficiency': return `${Math.round((1 - effect.multiplier) * 100)}% faster sales`;
-    case 'bed': return '+1 bed';
-    case 'treatmentBed': return '+1 treatment bed';
-    case 'treatmentEfficiency': return `${Math.round((1 - effect.multiplier) * 100)}% faster treatment`;
-    case 'trainingUnlock': return `Unlocks training from Rank ${effect.fromRank}`;
-    case 'laboratoryTier': return `Unlocks Tier ${effect.tier} upgrades`;
-    case 'minionStat': return effect.stat === 'attack' ? 'Stronger strikes' : 'Better protection';
-    case 'dungeonCell': return '+1 cell';
-    case 'tortureEfficiency': return `${Math.round((1 - effect.multiplier) * 100)}% faster processing`;
-    case 'recruitmentEfficiency': return `+${Math.round(effect.bonus * 100)}% recruit chance`;
-    case 'enemyIntel': return `Enemy intel Lv.${effect.level}`;
-    case 'lootIntel': return `Loot intel Lv.${effect.level}`;
-    default: return '';
-  }
-}
-
-/**
- * Builds one UpgradeCard ViewModel for a chain of sequential UpgradeDefs (e.g. Storage Shelves
- * I/II/III) that share a prerequisite chain. UpgradeCard shows a single current→next transition,
- * so this collapses the chain into "current level" vs "next purchasable tier".
- */
-export function buildUpgradeLineViewModel(
+export function buildFixedUpgradeViewModels(
   state: GameState,
-  family: readonly UpgradeDef[],
-  icon: string,
-  title: string,
-): UpgradeCardViewModel {
-  const ownedCount = family.filter(d => state.purchasedUpgrades.has(d.id)).length;
-  const next = family[ownedCount] as UpgradeDef | undefined;
-  const current = family[ownedCount - 1] as UpgradeDef | undefined;
-  const inProgress = next ? isUpgradeInProgress(state, next.id) : false;
-  const process = state.processes.find(p => p.type === 'upgrade' && p.upgradeId === next?.id);
-  const canUpgrade = !!next && !inProgress && canPurchaseUpgrade(state, next.id);
+  definitions: readonly UpgradeDef[],
+  presentation: (def: UpgradeDef) => { icon: string; iconSrc?: string; title?: string },
+): UpgradeCardViewModel[] {
+  return definitions.map(def => {
+    const { icon, iconSrc, title = def.name } = presentation(def);
+    const completed = state.purchasedUpgrades.has(def.id);
+    const process = state.processes.find(p => p.type === 'upgrade' && p.upgradeId === def.id);
+    const disabledReason = completed ? undefined : upgradePurchaseFailure(state, def.id);
 
-  let disabledReason: string | undefined;
-  let statusText: string | undefined;
-  if (!next) statusText = 'Maxed';
-  else if (inProgress) { disabledReason = 'Under construction'; statusText = 'Under construction'; }
-  else disabledReason = upgradePurchaseFailure(state, next.id);
-
-  return {
-    id: family[0].id.replace(/_\d+$/, ''),
-    icon,
-    title,
-    description: (next ?? current ?? family[0]).description,
-    progress: process ? Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))) : undefined,
-    remainingLabel: process ? fmtHours(Math.max(0, process.endHour - state.hours)) : undefined,
-    currentLevel: current ? `Lv.${ownedCount}` : 'Lv.0',
-    nextLevel: next ? `Lv.${ownedCount + 1}` : 'MAX',
-    currentEffect: current ? effectLabel(current.effect) : '—',
-    nextEffect: next ? effectLabel(next.effect) : effectLabel(family[family.length - 1].effect),
-    buttonLabel: next ? (inProgress ? 'Upgrade' : `Upgrade · 🪙 ${next.costGold} · ⏳ ${fmtHours(next.durationHours)}`) : 'Maxed',
-    canUpgrade,
-    disabledReason,
-    statusText: inProgress ? undefined : statusText,
-  };
+    return {
+      id: def.id,
+      hidden: !completed && !state.acquiredUpgrades.has(def.id),
+      icon,
+      iconSrc,
+      title,
+      cardText: def.cardText,
+      description: def.description,
+      progress: process ? Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))) : undefined,
+      remainingLabel: process ? fmtHours(Math.max(0, process.endHour - state.hours)) : undefined,
+      completed,
+      buttonLabel: process ? 'Upgrade' : `Upgrade · 🪙 ${def.costGold} · ⏳ ${fmtHours(def.durationHours)}`,
+      canUpgrade: !completed && disabledReason === undefined,
+      disabledReason,
+    };
+  });
 }
 
 /**
- * Builds one UpgradeCard ViewModel for a repeatable incremental upgrade (e.g. "Add Bed"): no tier
- * chain, no max level — cost/duration scale with the current level forever.
+ * Repeatable cards show the effect of the next purchase and its scaled cost and duration.
  */
 export function buildIncrementalUpgradeViewModel(state: GameState, def: IncrementalUpgradeDef, icon: string): UpgradeCardViewModel {
   const level = state.incrementalLevel(def.id);
-  const inProgress = isIncrementalInProgress(state, def.id);
   const process = state.processes.find(p => p.type === 'incrementalUpgrade' && p.upgradeId === def.id);
-  const canUpgrade = !inProgress && canPurchaseIncremental(state, def.id);
   const cost = nextCost(def.id, level);
   const duration = nextDuration(def.id, level);
-
-  let disabledReason: string | undefined;
-  let statusText: string | undefined;
-  if (inProgress) { disabledReason = 'Under construction'; statusText = 'Under construction'; }
-  else disabledReason = incrementalPurchaseFailure(state, def.id);
+  const disabledReason = incrementalPurchaseFailure(state, def.id);
 
   return {
     id: def.id,
+    hidden: !state.acquiredUpgrades.has(def.id),
     icon,
     title: def.name,
+    cardText: def.cardText,
     description: def.description,
     progress: process ? Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))) : undefined,
     remainingLabel: process ? fmtHours(Math.max(0, process.endHour - state.hours)) : undefined,
-    currentLevel: `Lv.${level}`,
-    nextLevel: `Lv.${level + 1}`,
-    currentEffect: level === 0 ? '—' : `${level} built`,
-    nextEffect: `${level + 1} built`,
-    buttonLabel: inProgress ? 'Upgrade' : `Upgrade · 🪙 ${cost} · ⏳ ${fmtHours(duration)}`,
-    canUpgrade,
+    completed: false,
+    buttonLabel: process ? 'Upgrade' : `Upgrade · 🪙 ${cost} · ⏳ ${fmtHours(duration)}`,
+    canUpgrade: disabledReason === undefined,
     disabledReason,
-    statusText: inProgress ? undefined : statusText,
   };
 }
 
@@ -120,20 +78,13 @@ export function incrementalUpgradeDefs(room: RoomId): IncrementalUpgradeDef[] {
   return CONFIG.incrementalUpgrades.filter(u => u.room === room);
 }
 
-/** Groups a room's fixed UpgradeDefs by family (id with the trailing _<n> tier suffix stripped). */
-export function groupUpgradeFamilies(defs: readonly UpgradeDef[]): UpgradeDef[][] {
-  const families = new Map<string, UpgradeDef[]>();
-  for (const def of defs) {
-    const family = def.id.replace(/_\d+$/, '');
-    const list = families.get(family) ?? [];
-    list.push(def);
-    families.set(family, list);
-  }
-  return [...families.values()];
-}
-
 export function roomUpgradeDefs(room: RoomId): UpgradeDef[] {
   return CONFIG.upgrades.filter(u => u.room === room);
+}
+
+export function requestRoomUpgrade(engine: GameEngine, room: RoomId, upgradeId: string): void {
+  if (CONFIG.upgrades.some(def => def.room === room && def.id === upgradeId)) engine.buyUpgrade(upgradeId);
+  else if (CONFIG.incrementalUpgrades.some(def => def.room === room && def.id === upgradeId)) engine.buyIncremental(upgradeId);
 }
 
 const ITEM_ICONS: Record<string, string> = {

@@ -6,7 +6,7 @@ import { canLaunchRaid, missionDef } from '../../../systems/world';
 import type { MinionComponentViewModel, MinionConditionDisplay } from '../../components/MinionComponent/MinionComponent.types';
 import type { MissionPinViewModel, MissionVisualState } from '../../components/MissionPin/MissionPin.types';
 import { asset } from '../assets';
-import { buildUpgradeLineViewModel, fmtHours, groupUpgradeFamilies, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather, pct, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, fmtHours, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather, pct, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { MissionDetailViewModel, MissionParameterViewModel, RewardPreviewViewModel, WarRoomAction, WarRoomMinionViewModel, WarRoomViewModel } from './WarRoomViewModel';
 
@@ -140,11 +140,9 @@ function buildMissionDetail(engine: GameEngine, ui: WarRoomUiState, missionId: s
 
 export function buildWarRoomViewModel(engine: GameEngine, ui: WarRoomUiState): WarRoomViewModel {
   const state = engine.state;
-  const upgrades = groupUpgradeFamilies(roomUpgradeDefs('warRoom')).map(family => {
-    const icon = family[0].effect.type === 'lootIntel' ? '🔍' : '🗺️';
-    const title = family[0].effect.type === 'lootIntel' ? 'Loot Intelligence' : 'Enemy Intelligence';
-    return buildUpgradeLineViewModel(state, family, icon, title);
-  });
+  const upgrades = buildFixedUpgradeViewModels(state, roomUpgradeDefs('warRoom'), def => ({
+    icon: def.effect.type === 'lootIntel' ? '🔍' : '🗺️',
+  }));
 
   const world = CONFIG.worlds.find(world => world.id === CONFIG.startingWorldId);
   if (!world) throw new Error(`Unknown starting world: ${CONFIG.startingWorldId}`);
@@ -220,13 +218,9 @@ export interface WarRoomNav {
 export function handleWarRoomAction(engine: GameEngine, ui: WarRoomUiState, action: WarRoomAction, nav: WarRoomNav): void {
   const state = engine.state;
   switch (action.type) {
-    case 'upgradeRequested': {
-      const family = groupUpgradeFamilies(roomUpgradeDefs('warRoom')).find(f => f.some(d => d.id.replace(/_\d+$/, '') === action.upgradeId));
-      const ownedCount = family?.filter(d => state.purchasedUpgrades.has(d.id)).length ?? 0;
-      const next = family?.[ownedCount];
-      if (next) engine.buyUpgrade(next.id);
+    case 'upgradeRequested':
+      requestRoomUpgrade(engine, 'warRoom', action.upgradeId);
       return;
-    }
     case 'missionSelected':
       ui.selectedMissionId = action.missionId;
       ui.squadSelection = new Set();

@@ -4,7 +4,7 @@ import { CONFIG } from '../../../data/config';
 import type { GameEngine } from '../../../engine/GameEngine';
 import type { MinionConditionDisplay } from '../../components/MinionComponent/MinionComponent.types';
 import { asset } from '../assets';
-import { buildIncrementalUpgradeViewModel, fmtHours, incrementalUpgradeDefs } from '../shared';
+import { buildIncrementalUpgradeViewModel, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { QuartersAction, QuartersViewModel } from './QuartersViewModel';
 
@@ -85,7 +85,7 @@ export function buildQuartersViewModel(engine: GameEngine): QuartersViewModel {
 export function handleQuartersAction(engine: GameEngine, action: QuartersAction): void {
   switch (action.type) {
     case 'upgradeRequested':
-      engine.buyIncremental(action.upgradeId);
+      requestRoomUpgrade(engine, 'quarters', action.upgradeId);
       return;
   }
 }

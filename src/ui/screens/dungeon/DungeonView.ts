@@ -52,7 +52,7 @@ export function mountDungeonView(host: HTMLElement, initial: Readonly<DungeonVie
       let item = cells.get(data.id);
       if (!item) {
         const slot = document.createElement('div'); slot.className = 'dt-dungeon__cell-slot';
-        item = { host: slot, handle: mountPrisonCell(slot, data) };
+        item = { host: slot, handle: mountPrisonCell(slot, data, prisonerId => onAction({ type: 'claimRequested', prisonerId })) };
         cells.set(data.id, item);
       } else item.handle.setModel(data);
       orderedCells.push(item.host);

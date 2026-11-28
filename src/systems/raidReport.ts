@@ -21,8 +21,8 @@ export function claimReport(state: GameState, missionId: string, now: number): b
         creditGold(state, draft.goldFound);
         creditCrystals(state, draft.crystalsFound);
         for (const [itemId, count] of Object.entries(discoveredCounts(draft))) state.addItems(itemId, count);
-        const sortedPrisoners = [...draft.prisonersFound].sort((a, b) => b - a);
-        for (const rank of sortedPrisoners) admitPrisoner(state, rank);
+        const sortedPrisoners = [...draft.prisonersFound].sort((a, b) => b.rank - a.rank);
+        for (const prisoner of sortedPrisoners) admitPrisoner(state, prisoner);
     }
 
     for (const minionId of draft.squad) {

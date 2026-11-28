@@ -4,14 +4,20 @@ import { mountUpgradeCard } from '../UpgradeCard/UpgradeCard';
 import type { UpgradeCardHandle, UpgradeCardViewModel } from '../UpgradeCard/UpgradeCard.types';
 import './RoomSummary.css';
 
+function purchasePriority(card: UpgradeCardViewModel): number {
+  if (card.completed) return 2;
+  return card.canUpgrade ? 0 : 1;
+}
+
 /** Shared presentation of room artwork, parameters and whole-card upgrade pages. */
 export function mountRoomSummary(host: HTMLElement, initial: Readonly<RoomOverviewViewModel>, initialUpgrades: readonly UpgradeCardViewModel[], onUpgrade: (id: string) => void) {
   const root = document.createElement('section');
   root.className = 'dt-room-summary';
   root.innerHTML = `<div class="dt-room-summary__overview"></div>
-    <section class="dt-room-summary__upgrades" aria-label="Available upgrades">
+    <section class="dt-room-summary__upgrades" aria-label="Room upgrades">
       <button type="button" class="dt-room-summary__arrow" aria-label="Previous upgrades">‹</button>
       <div class="dt-room-summary__cards"></div>
+      <p class="dt-room-summary__empty">Interrogate prisoners to unlock upgrades for this room.</p>
       <button type="button" class="dt-room-summary__arrow" aria-label="Next upgrades">›</button>
     </section>`;
   host.replaceChildren(root);
@@ -42,7 +48,9 @@ export function mountRoomSummary(host: HTMLElement, initial: Readonly<RoomOvervi
     if (destroyed) return;
     root.setAttribute('aria-label', `${room.title} information and upgrades`);
     overview.setModel(room);
+    upgrades = upgrades.filter(model => !model.hidden).sort((a, b) => purchasePriority(a) - purchasePriority(b));
     models = upgrades;
+    root.querySelector<HTMLElement>('.dt-room-summary__empty')!.hidden = upgrades.length > 0;
     const ids = new Set(upgrades.map(model => model.id));
     for (const [id, card] of cards) if (!ids.has(id)) { card.handle.destroy(); card.host.remove(); cards.delete(id); }
     const ordered = upgrades.map(model => {

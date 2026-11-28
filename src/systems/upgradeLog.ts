@@ -28,7 +28,6 @@ function describeEffect(effect: UpgradeEffect | IncrementalUpgradeDef["effect"])
         case "minionStat": return `${effect.value >= 0 ? "+" : ""}${effect.value} ${effect.stat} for all`;
         case "dungeonCell": return "+1 Dungeon cell";
         case "tortureEfficiency": return `${shorterBy(effect.multiplier)} prisoner processing time`;
-        case "recruitmentEfficiency": return `+${Math.round(effect.bonus * 10000) / 100} percentage points to base recruitment chance`;
         case "enemyIntel": return effect.level === 1 ? "reveals defender counts and ranks" : "reveals weekly village Gold and Crystals";
         case "lootIntel": return effect.level === 1 ? "identifies possible loot" : "reveals loot drop chances";
     }

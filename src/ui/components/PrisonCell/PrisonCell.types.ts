@@ -1,6 +1,7 @@
 /** Render-ready input for one reusable Dungeon prison cell. */
 export interface PrisonerViewModel {
   readonly id: string;
+  readonly canClaim?: boolean;
   readonly name: string;
   readonly portrait: Readonly<
     | { kind: 'texture'; src: string; alt: string; fallbackEmoji?: string }

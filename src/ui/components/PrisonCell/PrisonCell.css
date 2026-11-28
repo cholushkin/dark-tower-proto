@@ -11,3 +11,6 @@
 .dt-cell__progress-fill{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:#eee0fc;transition:width .3s linear}
 .dt-cell__remaining{position:absolute;inset:0;color:#fff7ff;text-shadow:0 1px 2px #24162d,0 -1px 2px #24162d,1px 0 2px #24162d;font:800 10px/13px var(--dt-font,sans-serif);white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.dt-cell__progress-fill{transition:none}}
+.dt-cell__claim{width:100%;padding:9px 12px;border:1px solid #ffe49b;border-radius:7px;background:linear-gradient(#ffd778,#d99b3e);color:#352032;font:800 14px var(--dt-font,sans-serif);cursor:pointer}
+.dt-cell__claim:hover{filter:brightness(1.1)}
+.dt-cell__claim:focus-visible{outline:3px solid #fff2aa;outline-offset:3px}

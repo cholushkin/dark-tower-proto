@@ -1,5 +1,5 @@
 import { CONFIG } from "../data/config";
-import type { MissionDef, UpgradeEffect } from "../data/types";
+import type { IncrementalUpgradeEffect, MissionDef, UpgradeEffect } from "../data/types";
 import type {
     Minion,
     Prisoner,
@@ -8,6 +8,7 @@ import type {
     MissionState,
     RaidReportDraft,
     VillageState,
+    InterrogationResult,
 } from "./types";
 
 export function pickMissionIds(rng: () => number, preferredIds: readonly string[] = []): Set<string> {
@@ -41,6 +42,7 @@ export class GameState {
 
     minions: Minion[] = [];
     prisoners: Prisoner[] = [];
+    interrogationResult: InterrogationResult | null = null;
     stacks: ItemStack[] = [];
     processes: Process[] = [];
     private nextSeq = 1;
@@ -48,9 +50,10 @@ export class GameState {
     purchasedUpgrades = new Set<string>();
     incrementalLevels = new Map<string, number>();
     acquiredUpgrades = new Set<string>([...CONFIG.upgrades, ...CONFIG.incrementalUpgrades]
-        .filter(def => def.availableAtStart !== false).map(def => def.id));
+        .filter(def => def.availableAtStart === true).map(def => def.id));
     /** Named conditions for quests/events and future progression systems. */
     progressionFlags = new Set<string>();
+    revealedLocations = new Set<string>();
 
     selectedMissionIds: Set<string>;
     unlockedTiers = new Set<number>();
@@ -159,7 +162,7 @@ export class GameState {
         return this.incrementalLevels.get(upgradeId) ?? 0;
     }
 
-    private sumIncrementalEffect(effectType: "bed" | "treatmentBed" | "trainingStation"): number {
+    private sumIncrementalEffect(effectType: IncrementalUpgradeEffect["type"]): number {
         let total = 0;
         for (const u of CONFIG.incrementalUpgrades) {
             if (u.effect.type === effectType) total += this.incrementalLevel(u.id);
@@ -184,7 +187,7 @@ export class GameState {
     }
 
     dungeonCellCount(): number {
-        return CONFIG.startingBalance.dungeonCells + this.sumEffect(e => (e.type === "dungeonCell" ? 1 : null));
+        return CONFIG.startingBalance.dungeonCells + this.sumIncrementalEffect("dungeonCell");
     }
 
     saleEfficiencyMultiplier(): number {
@@ -197,10 +200,6 @@ export class GameState {
 
     tortureEfficiencyMultiplier(): number {
         return this.productEffect(e => (e.type === "tortureEfficiency" ? e.multiplier : null));
-    }
-
-    recruitmentEfficiencyBonus(): number {
-        return this.sumEffect(e => (e.type === "recruitmentEfficiency" ? e.bonus : null));
     }
 
     enemyIntelLevel(): number {
@@ -218,7 +217,6 @@ export class GameState {
     }
 
     isTrainingTransitionUnlocked(fromRank: number): boolean {
-        if (fromRank === 1) return true;
         for (const u of CONFIG.upgrades) {
             if (u.effect.type === "trainingUnlock" && u.effect.fromRank === fromRank) {
                 return this.purchasedUpgrades.has(u.id);

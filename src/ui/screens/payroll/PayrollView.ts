@@ -17,7 +17,6 @@ export function mountPayrollView(
     const frame = createPopupFrame({
       title: 'Payroll',
       modifier: 'payroll',
-      caption: 'plain',
       onClose: () => onAction({ type: 'closeRequested' }),
     });
     frame.body.append(

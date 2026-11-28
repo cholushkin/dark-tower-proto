@@ -57,6 +57,6 @@ export function completeIncrementalUpgrade(state: GameState, process: Incrementa
     const d = def(process.upgradeId);
     const level = state.incrementalLevel(process.upgradeId);
     state.incrementalLevels.set(process.upgradeId, level + 1);
-    addTowerXp(state, d.towerXp);
+    addTowerXp(state, process.completionXp ?? d.towerXp);
     logUpgrade(state, "ends", d);
 }

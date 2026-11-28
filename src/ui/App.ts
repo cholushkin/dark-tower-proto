@@ -1,5 +1,6 @@
 import { GameEngine } from '../engine/GameEngine';
-import { clearSavedGame, loadGame, saveGame, serializeGame } from '../systems/save';
+import type { GameState } from '../model/GameState';
+import { clearSavedGame, saveGame, serializeGame } from '../systems/save';
 import { asset } from './screens/assets';
 import { mountAppShell } from './shell/AppShell';
 import type { AppShellHandle } from './shell/AppShell.types';
@@ -26,6 +27,8 @@ import { buildInfirmaryViewModel, handleInfirmaryAction } from './screens/infirm
 import { mountDungeonView } from './screens/dungeon/DungeonView';
 import type { DungeonViewHandle } from './screens/dungeon/DungeonViewModel';
 import { buildDungeonViewModel, handleDungeonAction } from './screens/dungeon/DungeonAdapter';
+import { buildInterrogationResultViewModel } from './screens/interrogation-result/InterrogationResultAdapter';
+import { mountInterrogationResultView } from './screens/interrogation-result/InterrogationResultView';
 import { mountTrainingHallView } from './screens/training-hall/TrainingHallView';
 import type { TrainingHallViewHandle } from './screens/training-hall/TrainingHallViewModel';
 import { buildTrainingHallViewModel, createTrainingHallUiState, handleTrainingHallAction } from './screens/training-hall/TrainingHallAdapter';
@@ -83,7 +86,7 @@ interface ScreenHandle<Model> { setModel(model: Readonly<Model>): void; destroy(
  * open, so nothing changes underneath it; popups only re-render in response to their own actions.
  */
 export class App {
-  private readonly engine = new GameEngine(loadGame() ?? undefined);
+  private readonly engine: GameEngine;
   private readonly shell: AppShellHandle;
   private readonly timeWidget: TimeWidgetHandle;
   private readonly roomNav: RoomNavHandle;
@@ -98,6 +101,8 @@ export class App {
   private newWeekView: NewWeekView | null = null;
   private gameOverView: GameOverView | null = null;
   private victoryView: VictoryView | null = null;
+  private interrogationResultView: ReturnType<typeof mountInterrogationResultView> | null = null;
+  private pausedBeforeInterrogation = false;
   private newWeekDismissedForWeek: number | null = null;
   private victoryDismissed = false;
   private lastSavedAt = 0;
@@ -107,7 +112,8 @@ export class App {
   private readonly warRoomUi = createWarRoomUiState();
   private readonly trainingHallUi = createTrainingHallUiState();
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, initialState?: GameState) {
+    this.engine = new GameEngine(initialState);
     this.shell = mountAppShell(root, { coins: 0, upkeepHint: '', crystals: 0, title: '', windowOpen: false }, action => {
       if (action.type === 'back') this.navigate(null);
     });
@@ -243,7 +249,26 @@ export class App {
     this.shell.slots.overlay.replaceChildren();
   }
   private hasOpenOverlay(): boolean {
-    return !!(this.payrollView || this.raidReportView || this.newWeekView || this.gameOverView || this.victoryView);
+    return !!(this.payrollView || this.raidReportView || this.newWeekView || this.gameOverView || this.victoryView || this.interrogationResultView);
+  }
+
+  private openInterrogationResult(): void {
+    const model = buildInterrogationResultViewModel(this.engine);
+    if (!model || this.hasOpenOverlay()) return;
+    this.pausedBeforeInterrogation = this.engine.state.interrogationResult!.pausedBeforeClaim;
+    this.engine.setPaused(true);
+    this.shell.slots.content.inert = true;
+    const host = document.createElement('div');
+    this.showOverlay(host);
+    this.interrogationResultView = mountInterrogationResultView(host, model, () => {
+      this.engine.dismissInterrogationResult();
+      this.shell.slots.content.inert = false;
+      this.interrogationResultView?.destroy();
+      this.interrogationResultView = null;
+      this.hideOverlay();
+      this.engine.setPaused(this.pausedBeforeInterrogation);
+      this.refresh();
+    });
   }
 
   private openPayroll(): void {
@@ -371,6 +396,7 @@ export class App {
     if (this.hasOpenOverlay()) return;
     const state = this.engine.state;
     if (state.gameOver === 'bankruptcy') { this.openGameOver(); return; }
+    if (state.interrogationResult) { this.openInterrogationResult(); return; }
     if (!this.victoryDismissed && hasWonGame(this.engine)) { this.openVictory(); return; }
     if (state.paydayAnnouncement && this.newWeekDismissedForWeek !== state.week) { this.openNewWeek(); return; }
   }

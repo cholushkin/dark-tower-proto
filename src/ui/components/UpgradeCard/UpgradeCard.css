@@ -10,18 +10,13 @@
 .dt-upgrade__icon { color: #e9b1d4; font-size: 25px; line-height: 29px; height: 29px; filter: drop-shadow(0 2px 2px #0009); }
 .dt-upgrade__name { color: #f7e7e9; font: 700 15px/1.2 Georgia, serif; min-height: 35px; display: grid; place-items: center; }
 .dt-upgrade__divider { height: 1px; width: 100%; background: linear-gradient(90deg, transparent, #935c7d, transparent); margin: 3px 0 9px; }
-.dt-upgrade__levels, .dt-upgrade__effects { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) 22px minmax(0,1fr); align-items: center; font-size: 12px; gap: 0; white-space: normal; overflow-wrap: anywhere; }
-.dt-upgrade__levels { font-size: 12px; margin-bottom: 4px; color: #f5e4ed; }
-.dt-upgrade__effects { font-weight: 800; color: #fff8e7; }
-.dt-upgrade__effects span:last-child { color: #ffce4d; }
-.dt-upgrade__arrow { color: #ffc437; font-size: 19px; }
+.dt-upgrade__text { width: 100%; font-size: 12px; font-weight: 800; color: #ffce4d; overflow-wrap: anywhere; }
 .dt-upgrade__bottom { margin-top: auto; width: 100%; padding-top: 7px; }
 .dt-upgrade__button { width: 100%; min-height: 32px; padding: 5px 4px; color: #fff6df; font: 800 12px/1.2 'Trebuchet MS',sans-serif; border: 1px solid #ffc85c; border-radius: 7px; background: linear-gradient(#e7a64a 0%, #bf6825 55%, #8c411d 100%); box-shadow: inset 0 2px 0 #ffe3a05c, 0 3px 0 #4e261e; text-shadow: 0 1px 2px #31150e; cursor: pointer; }
 .dt-upgrade__button:hover:not(:disabled) { filter: brightness(1.18); }
 .dt-upgrade__button:focus-visible { outline: 2px solid #fff2aa; outline-offset: 3px; }
 .dt-upgrade__button:disabled { cursor: default; color: #d8c8df; border-color: #8e7a98; background: #786786; box-shadow: none; }
-.dt-upgrade__status { font: 600 11px/1.2 'Trebuchet MS', sans-serif; color: #dbbdd8; margin-top: 7px; min-height: 13px; }
-.dt-upgrade__status:empty { display: none; }
+.dt-upgrade__check { position:absolute; top:7px; right:9px; color:var(--dt-positive); font:800 21px/23px system-ui,sans-serif; }
 
 .dt-upgrade { position:relative; }
 .dt-upgrade [hidden] { display:none!important; }
@@ -60,7 +55,7 @@
   .dt-upgrade__icon img { width:25px; height:25px; }
   .dt-upgrade__name { font-size:13px; min-height:32px; }
   .dt-upgrade__divider { margin:2px 0 4px; }
-  .dt-upgrade__levels, .dt-upgrade__effects { font-size:11px; }
+  .dt-upgrade__text { font-size:11px; }
   .dt-upgrade__button { min-height:30px; padding:3px 1px; font-size:11px; }
   .dt-upgrade__bottom { padding-top:4px; }
 }

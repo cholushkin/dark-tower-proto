@@ -13,7 +13,7 @@ function emptyRewards(): VillageRewards {
 }
 
 function copyRewards(rewards: VillageRewards): VillageRewards {
-    return { ...rewards, lootCopies: [...rewards.lootCopies], prisoners: [...rewards.prisoners] };
+    return { ...rewards, lootCopies: [...rewards.lootCopies], prisoners: rewards.prisoners.map(prisoner => ({ ...prisoner })) };
 }
 
 function randRange(state: GameState, [min, max]: [number, number]): number {
@@ -31,9 +31,8 @@ function generateRewards(state: GameState, mission: MissionDef): VillageRewards 
         const count = randRange(state, [loot.min, loot.max]);
         for (let i = 0; i < count; i++) rewards.lootCopies.push(loot.itemId);
     }
-    if (state.rng() < mission.prisonerChance) {
-        const count = randRange(state, mission.prisonerCountRange);
-        for (let i = 0; i < count; i++) rewards.prisoners.push(randRange(state, mission.prisonerRankRange));
+    for (const { captureChance, ...prisoner } of mission.prisoners) {
+        if (state.rng() < captureChance) rewards.prisoners.push({ ...prisoner });
     }
     return rewards;
 }

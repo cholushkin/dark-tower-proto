@@ -1,6 +1,6 @@
 import type { GameEngine } from '../../../engine/GameEngine';
 import { asset } from '../assets';
-import { buildUpgradeLineViewModel, groupUpgradeFamilies, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import type { LaboratoryAction, LaboratoryViewModel } from './LaboratoryViewModel';
 
 const ICONS: Record<string, string> = {
@@ -21,15 +21,13 @@ export function buildLaboratoryViewModel(engine: GameEngine): LaboratoryViewMode
         { id: 'active', icon: '⏳', label: 'Active upgrades', value: String(state.processes.filter(process => process.type === 'upgrade' && definitions.some(def => def.id === process.upgradeId)).length) },
       ],
     },
-    upgrades: groupUpgradeFamilies(definitions).map(family => ({
-      ...buildUpgradeLineViewModel(state, family, '', family[0].effect.type === 'laboratoryTier' ? 'Laboratory Tier Unlock' : family[0].name),
-      iconSrc: asset(ICONS[family[0].id.replace(/_\d+$/, '')] ?? 'upgrade-icons/icon-loot.png'),
+    upgrades: buildFixedUpgradeViewModels(state, definitions, def => ({
+      icon: '',
+      iconSrc: asset(ICONS[def.id.replace(/_\d+$/, '')] ?? 'upgrade-icons/icon-loot.png'),
     })),
   };
 }
 
 export function handleLaboratoryAction(engine: GameEngine, action: LaboratoryAction): void {
-  const family = groupUpgradeFamilies(roomUpgradeDefs('laboratory')).find(defs => defs[0].id.replace(/_\d+$/, '') === action.upgradeId);
-  const next = family?.find(def => !engine.state.purchasedUpgrades.has(def.id));
-  if (next) engine.buyUpgrade(next.id);
+  requestRoomUpgrade(engine, 'laboratory', action.upgradeId);
 }
