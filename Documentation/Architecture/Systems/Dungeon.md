@@ -11,7 +11,7 @@
 | `src/systems/dungeon.ts` | `admitPrisoner`, `assignCells`, `completeDungeonProcess` (freeze outcome), `claimInterrogation` (apply outcome and free cell). |
 | `src/engine/GameEngine.ts` | Schedules completion and exposes the interrogation Claim action. |
 | `src/systems/recovery.ts` | Assigns recruited minions to recovery/treatment. |
-| `src/systems/save.ts` | Prisoner, fallback and popup validation. Version 6 migrates the two fixed cell upgrades to the repeatable cell upgrade. |
+| `src/systems/save.ts` | Prisoner reward, fallback and popup validation. Version 7 migrates single upgrade rewards into lists across prisoners, villages, raids, and reports. |
 | `src/ui/screens/dungeon/*`, `src/ui/components/PrisonCell/*` | Timer and Claim button. |
 | `src/ui/screens/interrogation-result/*` | Result popup adapter and view; `App.ts` owns modal lifecycle and pause. |
 

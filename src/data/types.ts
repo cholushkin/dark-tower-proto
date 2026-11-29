@@ -102,8 +102,8 @@ export interface MissionLootDef {
 /** Optional discoveries are tried before recruitment/death and ransom. */
 export interface PrisonerDef {
     rank: number;
-    /** Acquired upgrades fall through to the next reward step. */
-    upgradeId?: string;
+    /** One unacquired upgrade can be discovered from this list. */
+    upgradeIds?: readonly string[];
     /** Reserved for future map discovery; currently reported in the log only. */
     revealLocationId?: string;
 }

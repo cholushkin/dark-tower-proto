@@ -7,6 +7,7 @@ export const WORLD_1A: WorldDef = {
     name: "World 1A",
     mapImage: "assets/worlds/world-1A.webp",
     missions: [
+        // ------------ TIER 1
         {
             id: "t1_millbrook", tier: 1, name: "Millbrook Village",
             enabled: true, groupId: "t1-1",
@@ -19,7 +20,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "cobblestone", chance: 0.9, min: 3, max: 8 },
                 { itemId: "cow", chance: 0.3, min: 1, max: 1 },
             ],
-            prisoners: [{ captureChance: 1, rank: 1, upgradeId: 'th_unlock_1_2' }],
+            prisoners: [{ captureChance: 1, rank: 1, upgradeIds: ['th_unlock_1_2'] }],
         },
         {
             id: "t1_stonebridge", tier: 1, name: "Stonebridge Hamlet",
@@ -33,7 +34,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "silver_necklace", chance: 0.4, min: 1, max: 2 },
                 { itemId: "wheat_sack", chance: 0.6, min: 2, max: 5 },
             ],
-            prisoners: [{ captureChance: 1, rank: 1, upgradeId: 'res_improved_weapons' }],
+            prisoners: [{ captureChance: 1, rank: 1, upgradeIds: ['res_improved_weapons', 'res_improved_armor'] }],
         },
         {
             id: "t1_fallowcreek", tier: 1, name: "Fallow Creek Farms",
@@ -47,7 +48,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "cow", chance: 0.5, min: 1, max: 2 },
                 { itemId: "leather_hide", chance: 0.5, min: 1, max: 3 },
             ],
-            prisoners: [{ captureChance: 1, rank: 1, upgradeId: 'qt_bed' }],
+            prisoners: [{ captureChance: 1, rank: 1, upgradeIds: ['qt_bed'] }],
         },
         {
             id: "t1_oakhollow", tier: 1, name: "Oakhollow Outpost",
@@ -61,7 +62,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "golden_cup", chance: 0.4, min: 1, max: 2 },
                 { itemId: "leather_hide", chance: 0.6, min: 2, max: 4 },
             ],
-            prisoners: [{ captureChance: 1, rank: 1, upgradeId: 'dg_cell' }],
+            prisoners: [{ captureChance: 1, rank: 1, upgradeIds: ['dg_cell', 'dg_torture_eff_1'] }],
         },
         {
             id: "t1_duskhollow", tier: 1, name: "Duskhollow Mill",
@@ -147,12 +148,13 @@ export const WORLD_1A: WorldDef = {
             ],
             prisoners: [{ captureChance: 0.55, rank: 1 }],
         },
+        // ------------ TIER 2
         {
             id: "t2_ravenswood", tier: 2, name: "Ravenswood Keep",
             enabled: true, groupId: "t2-1",
             description: "A fortified keep rises above a forest of black pines. Its wealthy lord keeps treasure behind layers of stone.", weather: "fog",
             mapPosition: { x: 43.0, y: 31.0 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 2, 2], durationHours: 16,
+            defenderRanks: [1, 1, 1, 1, 1, 1], durationHours: 9,
             rewardGoldRange: [80, 160], rewardCrystalsRange: [3, 8],
             loot: [
                 { itemId: "ancient_crown", chance: 0.2, min: 1, max: 1 },
@@ -166,21 +168,21 @@ export const WORLD_1A: WorldDef = {
             enabled: true, groupId: "t2-2",
             description: "Thorn-covered walls enclose a hardened military camp. Armed patrols guard its weapons and supply wagons.", weather: "storm",
             mapPosition: { x: 60.0, y: 34.0 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3], durationHours: 10,
+            defenderRanks: [1, 1, 1, 2, 2, 2, 1], durationHours: 10,
             rewardGoldRange: [100, 200], rewardCrystalsRange: [4, 10],
             loot: [
                 { itemId: "iron_ore", chance: 0.9, min: 4, max: 10 },
                 { itemId: "golden_cup", chance: 0.5, min: 1, max: 3 },
                 { itemId: "enchanted_gem", chance: 0.25, min: 1, max: 1 },
             ],
-            prisoners: [{ captureChance: 0.6, rank: 2 }],
+            prisoners: [{ captureChance: 1, rank: 2, upgradeIds: ['th_unlock_2_3'] }],
         },
         {
             id: "t2_blackmire", tier: 2, name: "Blackmire Citadel",
             enabled: true, groupId: "t2-3",
             description: "A sunken citadel looms over stagnant marshes. Valuable relics wait beyond treacherous causeways and guarded gates.", weather: "clear",
             mapPosition: { x: 68.0, y: 42.0 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3], durationHours: 14,
+            defenderRanks: [2, 2, 2, 2, 2, 2, 2, 2], durationHours: 12,
             rewardGoldRange: [150, 300], rewardCrystalsRange: [6, 15],
             loot: [
                 { itemId: "ancient_crown", chance: 0.3, min: 1, max: 2 },
@@ -194,7 +196,7 @@ export const WORLD_1A: WorldDef = {
             enabled: true, groupId: "t2-4",
             description: "Reed-covered ruins shelter a remote garrison. Misty channels conceal both forgotten riches and watchful defenders.", weather: "rain",
             mapPosition: { x: 67.0, y: 54.0 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 2], durationHours: 9,
+            defenderRanks: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], durationHours: 9,
             rewardGoldRange: [90, 180], rewardCrystalsRange: [3, 9],
             loot: [
                 { itemId: "silver_necklace", chance: 0.6, min: 2, max: 4 },
@@ -208,7 +210,7 @@ export const WORLD_1A: WorldDef = {
             enabled: true, groupId: "t2-5",
             description: "An iron-clad fortress towers above the mountain pass. Its vaults hold tribute collected from every passing caravan.", weather: "fog",
             mapPosition: { x: 51.0, y: 65.0 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3], durationHours: 12,
+            defenderRanks: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2], durationHours: 11,
             rewardGoldRange: [120, 230], rewardCrystalsRange: [5, 12],
             loot: [
                 { itemId: "golden_cup", chance: 0.55, min: 1, max: 3 },
@@ -222,7 +224,7 @@ export const WORLD_1A: WorldDef = {
             enabled: true, groupId: "t2-6",
             description: "A deep scar splits the ancient hills. Warriors guard the old ruins and the treasures buried beneath them.", weather: "storm",
             mapPosition: { x: 34.0, y: 57.0 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3], durationHours: 15,
+            defenderRanks: [1, 1, 1, 1, 1, 1, 2, 2], durationHours: 13,
             rewardGoldRange: [160, 320], rewardCrystalsRange: [7, 16],
             loot: [
                 { itemId: "ancient_crown", chance: 0.32, min: 1, max: 2 },
@@ -236,7 +238,7 @@ export const WORLD_1A: WorldDef = {
             enabled: true, groupId: "t2-7",
             description: "A massive gate commands the windswept coast. Its defenders keep rare goods safe behind storm-battered walls.", weather: "clear",
             mapPosition: { x: 32.0, y: 40.0 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2], durationHours: 11,
+            defenderRanks: [1, 1, 1, 1, 1, 1, 2], durationHours: 11,
             rewardGoldRange: [95, 190], rewardCrystalsRange: [4, 9],
             loot: [
                 { itemId: "ruby_amulet", chance: 0.3, min: 1, max: 1 },
@@ -250,7 +252,7 @@ export const WORLD_1A: WorldDef = {
             enabled: false, groupId: "t2-4",
             description: "A dark forest surrounds a fortified refuge. Winding tracks hide well-stocked camps beneath the canopy.", weather: "rain",
             mapPosition: { x: 17.66, y: 57.88 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2], durationHours: 13,
+            defenderRanks: [1, 1, 1, 1, 1, 1, 2], durationHours: 11,
             rewardGoldRange: [105, 210], rewardCrystalsRange: [4, 10],
             loot: [
                 { itemId: "mithril_ingot", chance: 0.4, min: 1, max: 2 },
@@ -264,7 +266,7 @@ export const WORLD_1A: WorldDef = {
             enabled: false, groupId: "t2-4",
             description: "A stone stronghold clings to jagged highland cliffs. Narrow approaches protect rich stores and captured relics.", weather: "fog",
             mapPosition: { x: 17.66, y: 42.12 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3], durationHours: 13,
+            defenderRanks: [1, 1, 1, 1, 1, 1, 2, 2], durationHours: 12,
             rewardGoldRange: [130, 260], rewardCrystalsRange: [5, 13],
             loot: [
                 { itemId: "ancient_crown", chance: 0.25, min: 1, max: 1 },
@@ -278,7 +280,7 @@ export const WORLD_1A: WorldDef = {
             enabled: false, groupId: "t2-1",
             description: "Tidal flats surround a wealthy coastal outpost. Supply barges unload precious cargo along its salt-crusted docks.", weather: "storm",
             mapPosition: { x: 30.02, y: 29.37 },
-            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 3], durationHours: 16,
+            defenderRanks: [1, 1, 1, 1, 1, 1, 1, 2, 2], durationHours: 13,
             rewardGoldRange: [165, 330], rewardCrystalsRange: [7, 17],
             loot: [
                 { itemId: "jeweled_scepter", chance: 0.15, min: 1, max: 1 },

@@ -229,17 +229,17 @@ Dungeon holds prisoners captured during raids and processes them automatically.
 - Processing/torture starts automatically when a prisoner enters a cell.
 - Higher-Rank prisoners require longer processing; **Torture Efficiency** reduces processing duration.
 
-When the timer finishes, the prisoner stays in their cell and a **Claim** button appears under their card. Completion freezes the recruitment/death roll, injury roll, and possible ransom value. Claim checks current discovery ownership and bed capacity, applies one result, frees the cell, and opens an **Interrogation result popup** describing what happened. Continue, Close, or Escape dismisses the popup. No result info box remains in the Dungeon room. The unread popup result persists through reload and cannot be overwritten by another Claim.
+When the timer finishes, the prisoner stays in their cell and a **Claim** button appears under their card. Completion freezes the discovery and the recruitment/death, injury, and ransom rolls. Claim checks current discovery ownership and bed capacity, applies one result, frees the cell, and opens an **Interrogation result popup** describing what happened. Continue, Close, or Escape dismisses the popup. The unread popup result persists through reload and cannot be overwritten by another Claim.
 
-Each mission defines a `prisoners` list. Each entry specifies a fixed **Rank**, **captureChance** (a fraction from 0 to 1), plus optional `upgradeId` and `revealLocationId`. Entries roll independently when weekly village rewards are generated. Captured definitions travel through the raid/report into the Dungeon. Per-prisoner recruitment/death percentages are replaced by the following ordered fallback chain:
+Each mission defines a `prisoners` list. Each entry specifies a fixed **Rank** and **captureChance** (a fraction from 0 to 1), with optional `upgradeIds` and `revealLocationId`. Entries roll independently when weekly village rewards are generated. Captured definitions travel through the raid report into the Dungeon. Interrogation uses the following reward order.
 
-1. **Discovery:** grant the configured upgrade if it has not been acquired. Otherwise try the configured secret location if it has not been revealed. An upgrade reward acquires its card for paid construction; effects and XP still apply on construction completion. A location reveal is logged and recorded to prevent duplicates; actual map discovery/unlocks and events remain unimplemented.
+1. **Discovery.** At completion, pick one upgrade uniformly from the distinct, unacquired IDs in the prisoner's pool. If the pool has no eligible upgrades, try the configured secret location. An upgrade reward makes its card available for paid construction. Effects and XP apply on construction completion. A location reveal is recorded in the log and the revealed-location set.
 2. **Recruit or die:** if no new discovery remains, roll **50% recruitment / 50% death**. Death ends the chain without any reward. Recruitment needs total owned population below total Quarters beds at Claim. A recruit retains Rank, becomes `Tired`, and has a **50%** chance of `Injured`; automatic recovery/treatment follows.
 3. **Ransom:** if recruitment wins but no population capacity remains, receive a rank-based amount of Gold and release the prisoner. The provisional formula is **25 × Rank Gold, randomized by ±10% and rounded to a whole Gold**.
 
-- Duplicate upgrades and secrets fall through to recruitment/death. Ownership is rechecked on Claim, including when two ready prisoners have the same reward. All random fallback values are stored on completion, so Claim and reload cannot reroll them.
+- Claim rechecks ownership. If the selected upgrade was acquired while the result was waiting, try the prisoner's unrevealed secret, then the stored fallback. If a selected secret was already revealed, use the stored fallback. Claim and reload preserve all rolls made at completion.
 - Waiting, processing, and finished-unclaimed prisoners all occupy cells. Highest Rank is admitted first when a raid report is claimed; overflow is lost.
-- Prototype test data guarantees one upgrade prisoner on victory in each of the first four villages: **Millbrook → Rookie→Grunt training**, **Stonebridge → Improved Weapons (Laboratory)**, **Fallow Creek → Add Bed (Quarters)**, **Oakhollow → Add cell (Dungeon)**. Ravenswood's regular prisoner demonstrates a secret for Thornwall. More entries can be added to mission lists.
+- In Tier 1, Millbrook guarantees a prisoner with Rookie→Grunt training and Fallow Creek guarantees one with Add Bed. Stonebridge's prisoner can reveal Improved Weapons or Improved Armor. Oakhollow's prisoner can reveal Add cell or Torture Efficiency I. In Tier 2, Ravenswood's prisoner can reveal Thornwall, and Thornwall guarantees a prisoner with Grunt→Raider training.
 
 **Dungeon upgrades:** The repeatable Add cell upgrade adds one cell per completed purchase. Torture Efficiency reduces processing duration. Recruitment Efficiency upgrades have been removed because recruitment/death now uses the fixed 50/50 split.
 
@@ -421,7 +421,7 @@ The catalog may require a corresponding update to reflect the new decisions; thi
 
 ## 11. Provisional Balancing Formulas
 
-Dungeon resolution follows the ordered discovery → recruitment/death → ransom chain in §4.6. The recruitment/death split is 50/50. Ransom uses `round(25 × Rank × random(0.9, 1.1))` Gold; these values are tunable constants. Processing uses `24 × (1 + 0.15 × (Rank − 1)) × Torture Efficiency` hours. Duration and ransom balancing remain provisional.
+Dungeon resolution follows the ordered discovery → recruitment/death → ransom chain in §4.6. The recruitment/death split is 50/50. Ransom uses `round(25 × Rank × random(0.9, 1.1))` Gold. Processing uses `12 × (1 + 0.15 × (Rank − 1)) × Torture Efficiency` hours. Ransom and processing constants are provisional.
 
 ## 12. Open Design Decisions
 

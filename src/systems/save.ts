@@ -5,7 +5,7 @@ import { ensureRaidSnapshot, initializeVillages, missionDef, raidWeekForReport, 
 import { ransomGold } from './dungeon';
 
 export const SAVE_KEY = 'dark-tower-save';
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 type JsonRecord = Record<string, unknown>;
 const record = (value: unknown): value is JsonRecord =>
@@ -23,7 +23,8 @@ const upgradeId = (value: unknown): value is string => typeof value === 'string'
     && [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades].some(def => def.id === value);
 function validPrisonerDef(value: unknown): boolean {
     return record(value) && rank(value.rank)
-        && (value.upgradeId === undefined || upgradeId(value.upgradeId))
+        && value.upgradeId === undefined
+        && (value.upgradeIds === undefined || (strings(value.upgradeIds) && value.upgradeIds.every(upgradeId)))
         && (value.revealLocationId === undefined || typeof value.revealLocationId === 'string');
 }
 const prisonerDefs = (value: unknown): boolean => Array.isArray(value) && value.every(validPrisonerDef);
@@ -132,6 +133,25 @@ function migrateDungeonCells(saved: JsonRecord): void {
     for (const [, village] of mapEntries(saved.villages) ?? []) if (record(village)) migrateRewards(village.rewards);
     for (const [, report] of mapEntries(saved.pendingReports) ?? []) {
         if (record(report) && Array.isArray(report.prisonersFound)) report.prisonersFound.forEach(migrateReward);
+    }
+}
+
+function migratePrisonerUpgradeLists(saved: JsonRecord): void {
+    const migratePrisoner = (value: unknown): void => {
+        if (!record(value) || value.upgradeId === undefined) return;
+        value.upgradeIds = [value.upgradeId];
+        delete value.upgradeId;
+    };
+    const migrateRewards = (value: unknown): void => {
+        if (record(value) && Array.isArray(value.prisoners)) value.prisoners.forEach(migratePrisoner);
+    };
+    if (Array.isArray(saved.prisoners)) saved.prisoners.forEach(migratePrisoner);
+    if (Array.isArray(saved.processes)) for (const process of saved.processes) {
+        if (record(process) && process.type === 'raid') migrateRewards(process.rewards);
+    }
+    for (const [, village] of mapEntries(saved.villages) ?? []) if (record(village)) migrateRewards(village.rewards);
+    for (const [, report] of mapEntries(saved.pendingReports) ?? []) {
+        if (record(report) && Array.isArray(report.prisonersFound)) report.prisonersFound.forEach(migratePrisoner);
     }
 }
 
@@ -264,13 +284,14 @@ export function deserializeGame(json: string): GameState | null {
     try {
         const envelope: unknown = JSON.parse(json);
         if (!record(envelope)) return null;
-        if ('version' in envelope && ![1, 2, 3, 4, 5, SAVE_VERSION].includes(envelope.version as number)) return null;
+        if ('version' in envelope && (!count(envelope.version) || envelope.version < 1 || envelope.version > SAVE_VERSION)) return null;
         const saved = 'version' in envelope ? envelope.state : envelope;
         if (!record(saved) || !nonnegative(saved.hours) || !Array.isArray(saved.minions)) return null;
         const version = (envelope.version as number | undefined) ?? 0;
         if (version < 4) migratePrisoners(saved);
         if (version < 5) migrateInterrogationClaims(saved);
         if (version < 6) migrateDungeonCells(saved);
+        if (version < 7) migratePrisonerUpgradeLists(saved);
 
         const state = new GameState();
         const defaults = Object.entries(state);
@@ -332,7 +353,7 @@ export function deserializeGame(json: string): GameState | null {
             if (prisoner.processId !== null
                 ? processes.length !== 1 || processes[0].id !== prisoner.processId
                 : processes.length !== 0) return null;
-            if (prisoner.outcome?.type === 'upgrade' && prisoner.outcome.upgradeId !== prisoner.upgradeId) return null;
+            if (prisoner.outcome?.type === 'upgrade' && !prisoner.upgradeIds?.includes(prisoner.outcome.upgradeId)) return null;
             if (prisoner.outcome?.type === 'reveal' && prisoner.outcome.locationId !== prisoner.revealLocationId) return null;
         }
         if (![...state.incrementalLevels.values()].every(nonnegative)

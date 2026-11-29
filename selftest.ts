@@ -1,4 +1,5 @@
 import { buildInterrogationResultViewModel } from './src/ui/screens/interrogation-result/InterrogationResultAdapter';
+import type { PrisonerDef } from './src/data/types';
 import { buildDungeonViewModel, handleDungeonAction } from './src/ui/screens/dungeon/DungeonAdapter';
 import { buildRaidReportViewModel, handleRaidReportAction } from './src/ui/screens/raid-report/RaidReportAdapter';
 import { playbackRounds } from './src/ui/screens/battle-visualization/BattlePlayback';
@@ -633,6 +634,7 @@ console.log("\n[17] Simultaneous turns, focused damage, and mutual defeat");
 {
     const engine = new GameEngine();
     const id = 't1_millbrook';
+    engine.state.villageState(id).activeDefenderRanks = [1, 1, 1];
     const squad = engine.state.minions.map(m => m.id);
     const rolls = [0, 0, 0, 0, 0.4, 0.8, 0, 0, 0, 0, 0.4, 0.8];
     engine.state.rng = () => rolls.shift() ?? 0;
@@ -1018,20 +1020,32 @@ console.log("\n[26] Interrogation claims and mission-configured upgrade rewards"
         const engine = new GameEngine(new GameState(() => 0.99));
         const state = engine.state;
         state.gold = 1000;
-        check(state.villageState(mission.id).rewards.prisoners[0]?.upgradeId === upgradeIds[index], `${mission.name} guarantees its configured upgrade prisoner`);
+        const pool = mission.prisoners[0].upgradeIds!;
+        check(state.villageState(mission.id).rewards.prisoners[0]?.upgradeIds?.join(',') === pool.join(','), `${mission.name} guarantees its configured upgrade pool`);
         state.villageState(mission.id).activeDefenderRanks = []; // isolate capture/claim from combat RNG
         check(engine.launchRaid(mission.id, [state.minions[0].id]), 'test village raid launches');
-        const launched = serializeGame(state);
-        const raiding = new GameEngine(deserializeGame(launched)!);
+        const launched = JSON.parse(serializeGame(state));
+        if (index === 0) {
+            launched.version = 6;
+            launched.state.processes.find((process: { type: string }) => process.type === 'raid').rewards.prisoners = [{ rank: 1, upgradeId: pool[0] }];
+        }
+        const raiding = new GameEngine(deserializeGame(JSON.stringify(launched))!);
         raiding.forceCompleteProcess(findProcess(raiding, 'raid').id);
-        const reported = new GameEngine(deserializeGame(serializeGame(raiding.state))!);
+        const reportSave = JSON.parse(serializeGame(raiding.state));
+        if (index === 0) {
+            check(reportSave.state.pendingReports[mission.id].prisonersFound[0]?.upgradeIds?.[0] === pool[0], 'legacy raid snapshots migrate their prisoner rewards');
+            reportSave.version = 6;
+            reportSave.state.pendingReports[mission.id].prisonersFound = [{ rank: 1, upgradeId: pool[0] }];
+        }
+        const reported = new GameEngine(deserializeGame(JSON.stringify(reportSave))!);
         check(reported.claimReport(mission.id), 'saved report transfers prisoner configuration to Dungeon');
         const prisoner = reported.state.prisoners[0];
-        check(prisoner.upgradeId === upgradeIds[index] && !reported.claimInterrogation(prisoner.id), 'early Claim cannot grant the reward');
+        check(prisoner.upgradeIds?.join(',') === pool.join(',') && !reported.claimInterrogation(prisoner.id), 'the pool survives raid and report reloads and early Claim cannot grant it');
         reported.state.rng = () => 0; // freeze a recruitment fallback beneath the guaranteed discovery
         const pop = reported.state.minions.length;
         reported.forceCompleteProcess(findProcess(reported, 'dungeon').id);
-        check(prisoner.outcome?.type === 'upgrade' && !reported.state.acquiredUpgrades.has(upgradeIds[index]), 'timer freezes reward without granting it');
+        check(prisoner.outcome?.type === 'upgrade' && prisoner.outcome.upgradeId === upgradeIds[index]
+            && !reported.state.acquiredUpgrades.has(upgradeIds[index]), 'timer freezes the selected reward without granting it');
         check(freeCells(reported.state) === 0 && !admitPrisoner(reported.state, {rank:1}), 'ready prisoners retain their cells');
         const ready = new GameEngine(deserializeGame(serializeGame(reported.state))!);
         ready.state.rng = () => { throw new Error('Claim must not reroll'); };
@@ -1051,6 +1065,7 @@ console.log("\n[26] Interrogation claims and mission-configured upgrade rewards"
             : index === 2 ? ready.state.bedCount() === CONFIG.startingBalance.beds + 1 : ready.state.dungeonCellCount() === CONFIG.startingBalance.dungeonCells + 1,
             'construction applies the configured reward effect');
         ready.dismissInterrogationResult();
+        for (const id of pool) ready.state.acquireUpgrade(id);
         ready.state.rng = () => 0.99;
         admitPrisoner(ready.state, mission.prisoners[0]); assignCells(ready.state, ready.state.hours);
         ready.forceCompleteProcess(findProcess(ready, 'dungeon').id);
@@ -1060,7 +1075,7 @@ console.log("\n[26] Interrogation claims and mission-configured upgrade rewards"
     }
     for (const mission of CONFIG.missions) for (const prisoner of mission.prisoners) {
         check(prisoner.captureChance >= 0 && prisoner.captureChance <= 1 && prisoner.rank >= 1 && prisoner.rank <= CONFIG.ranks.length
-            && (!prisoner.upgradeId || [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades].some(def => def.id === prisoner.upgradeId)), 'mission prisoner data is valid');
+            && (prisoner.upgradeIds ?? []).every(id => [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades].some(def => def.id === id)), 'mission prisoner data is valid');
     }
 }
 console.log("\n[27] Regular prisoner outcomes and save migration");
@@ -1093,7 +1108,7 @@ console.log("\n[27] Regular prisoner outcomes and save migration");
     old.state.prisoners = [{id:'prisoner_999',rank:2,processId:null}];
     const migrated = deserializeGame(JSON.stringify(old))!;
     check(!!migrated && migrated.acquiredUpgrades.size === 2 && migrated.acquiredUpgrades.has('sh_storage_1') && migrated.acquiredUpgrades.has('res_improved_weapons'), 'legacy migration retains constructed/running upgrades and removes old default availability');
-    check(migrated.prisoners[0].rank === 2 && migrated.villageState('t1_millbrook').rewards.prisoners[0].upgradeId === 'th_unlock_1_2', 'legacy prisoners and village stocks migrate to configured definitions');
+    check(migrated.prisoners[0].rank === 2 && migrated.villageState('t1_millbrook').rewards.prisoners[0].upgradeIds?.[0] === 'th_unlock_1_2', 'legacy prisoners and village stocks migrate to configured definitions');
     const invalid = JSON.parse(serializeGame(migrated)); invalid.state.prisoners[0].outcome = {type:'upgrade',upgradeId:'unknown'};
     check(deserializeGame(JSON.stringify(invalid)) === null, 'invalid pending rewards are rejected');
 }
@@ -1101,14 +1116,15 @@ console.log("\n[27] Regular prisoner outcomes and save migration");
 
 console.log("\n[28] Discovery fallback, capacity, and ransom");
 {
-    const ready = (engine: GameEngine, prisoner: {rank: number; upgradeId?: string; revealLocationId?: string}, roll = 0) => {
+    const ready = (engine: GameEngine, prisoner: PrisonerDef, roll = 0) => {
         check(admitPrisoner(engine.state, prisoner), 'fallback fixture fits a cell');
         assignCells(engine.state, engine.state.hours);
         engine.state.rng = () => roll;
         engine.forceCompleteProcess(findProcess(engine, 'dungeon').id);
         return engine.state.prisoners.at(-1)!.id;
     };
-    for (const rank of [1, 3, 5]) for (const roll of [0, 0.49]) {
+    const deathThreshold = 1 - CONFIG.constants.prisonerDeathChance;
+    for (const rank of [1, 3, 5]) for (const roll of [0, deathThreshold - 0.01]) {
         const engine = new GameEngine();
         const id = ready(engine, {rank}, roll);
         const gold = engine.state.gold;
@@ -1116,25 +1132,26 @@ console.log("\n[28] Discovery fallback, capacity, and ransom");
         const loaded = new GameEngine(saved);
         saved.rng = () => { throw new Error('Claim must use stored random choices'); };
         const expected = saved.prisoners[0].fallbackOutcome;
-        check(expected?.type === 'recruit', 'survival half prepares a recruitment attempt');
+        check(expected?.type === 'recruit', 'rolls below the death threshold prepare a recruitment attempt');
         check(loaded.claimInterrogation(id), 'full population falls through to ransom');
         const payout = saved.gold - gold;
         check(payout >= Math.round(rank * 25 * 0.9) && payout <= Math.round(rank * 25 * 1.1)
             && saved.interrogationResult?.gold === payout, 'ransom scales by rank with small saved random variation');
         check(!loaded.claimInterrogation(id) && saved.gold === gold + payout, 'ransom is credited exactly once');
     }
-    for (const roll of [0.5, 0.99]) {
+    for (const roll of [deathThreshold, 0.99]) {
         const engine = new GameEngine(); const gold = engine.state.gold;
         const id = ready(engine, {rank:2}, roll);
         engine.claimInterrogation(id);
         check(engine.state.interrogationResult?.title === 'Prisoner died' && engine.state.gold === gold,
-            'death remains 50% even when no recruitment bed is available');
+            'rolls at or above the death threshold remain fatal when no recruitment bed is available');
     }
     const duplicate = new GameEngine();
     duplicate.state.incrementalLevels.set('dg_cell', 1);
     duplicate.state.minions.pop();
-    const first = ready(duplicate, {rank:1,upgradeId:'res_improved_weapons'});
-    const second = ready(duplicate, {rank:1,upgradeId:'res_improved_weapons'});
+    const weaponPool = { rank: 1, upgradeIds: ['res_improved_weapons', 'res_improved_armor'] };
+    const first = ready(duplicate, weaponPool);
+    const second = ready(duplicate, weaponPool);
     const pop = duplicate.state.minions.length;
     check(duplicate.claimInterrogation(first), 'first duplicate grants the new upgrade');
     check(!duplicate.claimInterrogation(second), 'an unread result cannot be overwritten by another Claim');
@@ -1143,8 +1160,22 @@ console.log("\n[28] Discovery fallback, capacity, and ransom");
     check(roundtrip.state.interrogationResult?.pausedBeforeClaim === false, 'unread result remembers the prior pause state across reload');
     roundtrip.dismissInterrogationResult();
     roundtrip.state.rng = () => { throw new Error('Duplicate fallback must not reroll'); };
-    check(roundtrip.claimInterrogation(second) && roundtrip.state.minions.length === pop + 1,
-        'upgrade acquired while waiting falls through to stored recruitment');
+    check(roundtrip.claimInterrogation(second) && roundtrip.state.minions.length === pop + 1
+        && !roundtrip.state.acquiredUpgrades.has('res_improved_armor'), 'a duplicate frozen upgrade falls through to stored recruitment');
+    roundtrip.dismissInterrogationResult();
+    const remaining = ready(roundtrip, weaponPool);
+    check(roundtrip.claimInterrogation(remaining) && roundtrip.state.interrogationResult?.upgradeId === 'res_improved_armor',
+        'subsequent interrogations filter out upgrades already acquired');
+
+    const highRoll = new GameEngine();
+    const armor = ready(highRoll, weaponPool, 0.99);
+    const invalidPool = JSON.parse(serializeGame(highRoll.state));
+    invalidPool.state.prisoners[0].upgradeIds = ['res_improved_weapons'];
+    check(deserializeGame(JSON.stringify(invalidPool)) === null, 'a frozen upgrade must belong to the prisoner pool');
+    const savedArmor = new GameEngine(deserializeGame(serializeGame(highRoll.state))!);
+    savedArmor.state.rng = () => { throw new Error('Claim must preserve the rolled upgrade'); };
+    check(savedArmor.claimInterrogation(armor) && savedArmor.state.interrogationResult?.upgradeId === 'res_improved_armor',
+        'a high roll selects the second entry and survives reload without rerolling');
     const capacity = new GameEngine(); capacity.state.incrementalLevels.set('dg_cell', 1); capacity.state.minions.pop();
     const a = ready(capacity, {rank:1}), b = ready(capacity, {rank:1});
     capacity.claimInterrogation(a); capacity.dismissInterrogationResult();
@@ -1166,8 +1197,10 @@ console.log("\n[28] Discovery fallback, capacity, and ransom");
         'already revealed secrets fall through after reload');
 
     const legacy = new GameEngine();
-    const id = ready(legacy, {rank:2,upgradeId:'res_improved_armor'});
+    const id = ready(legacy, {rank:2,upgradeIds:['res_improved_armor']});
     const v4 = JSON.parse(serializeGame(legacy.state)); v4.version = 4;
+    v4.state.prisoners[0].upgradeId = 'res_improved_armor';
+    delete v4.state.prisoners[0].upgradeIds;
     delete v4.state.prisoners[0].fallbackOutcome;
     const firstLoad = deserializeGame(JSON.stringify(v4))!, nextLoad = deserializeGame(JSON.stringify(v4))!;
     check(firstLoad.acquiredUpgrades.size === legacy.state.acquiredUpgrades.size && firstLoad.prisoners[0].id === id
@@ -1196,9 +1229,9 @@ console.log("\n[29] Dungeon cell upgrade save migration");
         && migrated.purchasedUpgrades.size === 0 && [...migrated.acquiredUpgrades].join(',') === 'dg_cell',
         'legacy purchases and discoveries become levels of the repeatable cell upgrade');
     const prisoner = migrated.prisoners[0];
-    check(prisoner.upgradeId === 'dg_cell' && prisoner.outcome?.type === 'upgrade' && prisoner.outcome.upgradeId === 'dg_cell'
+    check(prisoner.upgradeIds?.[0] === 'dg_cell' && prisoner.outcome?.type === 'upgrade' && prisoner.outcome.upgradeId === 'dg_cell'
         && prisoner.fallbackOutcome?.type === 'recruit' && prisoner.fallbackOutcome.ransomGold === 27
-        && migrated.interrogationResult?.upgradeId === 'dg_cell' && migrated.villageState(missionId).rewards.prisoners[0]?.upgradeId === 'dg_cell',
+        && migrated.interrogationResult?.upgradeId === 'dg_cell' && migrated.villageState(missionId).rewards.prisoners[0]?.upgradeIds?.[0] === 'dg_cell',
         'saved cell rewards use the new ID and keep their frozen prisoner outcomes');
 
     const resumed = new GameEngine(deserializeGame(serializeGame(migrated))!);

@@ -6,7 +6,7 @@ Definitions live in `src/data/upgrades.ts` (`UPGRADES` and `INCREMENTAL_UPGRADES
 
 ## Lifecycle and ownership
 
-1. `GameState.acquiredUpgrades` records available upgrade definitions. Both fixed and repeatable definitions default `availableAtStart` to false. Current acquisition is driven by `claimInterrogation()` using mission-configured `upgradeId` rewards; see design §4.6.
+1. `GameState.acquiredUpgrades` records available upgrade definitions. Both fixed and repeatable definitions default `availableAtStart` to false. `claimInterrogation()` grants the upgrade selected from a mission-configured prisoner pool (design §4.6).
 2. `GameEngine.acquireUpgrade(id)` is the direct reward entry point. Unknown IDs and duplicate acquisition return false without changing state. Acquisition grants no XP/effect and starts no process.
 3. An `ItemDef` can specify `upgradeId`. `GameState.addItems()` learns discovered upgrade pickups on Claim without requiring Storehouse space. Duplicates are consumed harmlessly. An invalid target leaves the item count unaccepted. No shipping items or loot tables currently use this field.
 4. `buyUpgrade` or `buyIncremental` checks acquisition, requirements, affordability, and whether that same upgrade is running. Different upgrades may build concurrently.

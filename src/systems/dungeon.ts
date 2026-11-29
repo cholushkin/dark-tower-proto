@@ -11,7 +11,7 @@ export function freeCells(state: GameState): number {
 
 export function admitPrisoner(state: GameState, definition: PrisonerDef): boolean {
     if (freeCells(state) <= 0) return false;
-    state.prisoners.push({ ...definition, id: state.genId("prisoner"), processId: null });
+    state.prisoners.push({ ...definition, upgradeIds: definition.upgradeIds?.slice(), id: state.genId("prisoner"), processId: null });
     return true;
 }
 
@@ -42,15 +42,20 @@ function rollFallback(state: GameState, rank: number): PrisonerFallbackOutcome {
     };
 }
 
-function discovery(state: GameState, prisoner: PrisonerDef): PrisonerOutcome | undefined {
-    if (prisoner.upgradeId && !state.acquiredUpgrades.has(prisoner.upgradeId)
-        && [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades].some(def => def.id === prisoner.upgradeId)) {
-        return { type: 'upgrade', upgradeId: prisoner.upgradeId };
-    }
+function locationDiscovery(state: GameState, prisoner: PrisonerDef): PrisonerOutcome | undefined {
     if (prisoner.revealLocationId && !state.revealedLocations.has(prisoner.revealLocationId)) {
         return { type: 'reveal', locationId: prisoner.revealLocationId };
     }
     return undefined;
+}
+
+function rollDiscovery(state: GameState, prisoner: PrisonerDef): PrisonerOutcome | undefined {
+    const upgrades = [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades];
+    const available = [...new Set(prisoner.upgradeIds)].filter(id =>
+        !state.acquiredUpgrades.has(id) && upgrades.some(def => def.id === id));
+    if (available.length === 0) return locationDiscovery(state, prisoner);
+    const index = available.length === 1 ? 0 : Math.min(available.length - 1, Math.floor(state.rng() * available.length));
+    return { type: 'upgrade', upgradeId: available[index] };
 }
 
 /** Freeze all random choices, including a duplicate-discovery fallback. Claim checks current eligibility. */
@@ -58,7 +63,7 @@ export function completeDungeonProcess(state: GameState, process: DungeonProcess
     const prisoner = state.prisoners.find(p => p.id === process.prisonerId);
     if (!prisoner || prisoner.outcome || prisoner.processId !== process.id) return;
     prisoner.fallbackOutcome = rollFallback(state, prisoner.rank);
-    prisoner.outcome = discovery(state, prisoner) ?? prisoner.fallbackOutcome;
+    prisoner.outcome = rollDiscovery(state, prisoner) ?? prisoner.fallbackOutcome;
     prisoner.processId = null;
     state.log(`Interrogation of a Rank ${prisoner.rank} prisoner is complete. Claim the result in the Dungeon.`);
 }
@@ -67,8 +72,13 @@ export function claimInterrogation(state: GameState, prisonerId: string, now: nu
     if (state.gameOver || state.interrogationResult) return false;
     const prisoner = state.prisoners.find(p => p.id === prisonerId);
     if (!prisoner?.outcome || !prisoner.fallbackOutcome) return false;
-    // Another prisoner may have granted the same discovery while this result waited for Claim.
-    const outcome = discovery(state, prisoner) ?? prisoner.fallbackOutcome;
+    let outcome = prisoner.outcome;
+    // Another prisoner may have granted the frozen discovery while this result waited for Claim.
+    if (outcome.type === 'upgrade' && state.acquiredUpgrades.has(outcome.upgradeId)) {
+        outcome = locationDiscovery(state, prisoner) ?? prisoner.fallbackOutcome;
+    } else if (outcome.type === 'reveal' && state.revealedLocations.has(outcome.locationId)) {
+        outcome = prisoner.fallbackOutcome;
+    }
     let title: string;
     let message: string;
     let gold: number | undefined;
