@@ -106,6 +106,7 @@ const ITEM_ICONS: Record<string, string> = {
   honey_jar: '🍯',
   steel_sword: '🗡️',
   war_banner: '🚩',
+  dragon: '🐉',
 };
 
 export function iconForItem(itemId: string): string {

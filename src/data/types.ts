@@ -20,6 +20,8 @@ export interface ItemDef {
     id: string;
     name: string;
     tags: string[];
+    description?: string;
+    useEffect?: "dragon";
     /** Collecting this item unlocks an upgrade instead of occupying storage. */
     upgradeId?: string;
     maxStackSize: number;

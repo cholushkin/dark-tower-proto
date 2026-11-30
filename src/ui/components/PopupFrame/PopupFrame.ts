@@ -1,7 +1,7 @@
 /** Shared visual popup shell; no domain-specific behavior or state. */
 export interface PopupFrameOptions {
   title: string;
-  modifier: 'week' | 'payroll' | 'game-over' | 'victory' | 'battle' | 'interrogation' | 'startup';
+  modifier: 'week' | 'payroll' | 'game-over' | 'victory' | 'battle' | 'interrogation' | 'startup' | 'item-use';
   onClose?: () => void;
 }
 export interface PopupFrameElements { root: HTMLElement; body: HTMLElement; footer: HTMLElement; close: HTMLButtonElement | null; }

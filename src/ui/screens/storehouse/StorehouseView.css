@@ -53,15 +53,16 @@
 .dt-storehouse__inventory-viewport::-webkit-scrollbar-thumb { background:linear-gradient(#ba62aa,#793970); border-radius:9px; border:2px solid #342039; }
 .dt-storehouse__items { display:grid; grid-template-columns: repeat(auto-fill, minmax(min(165px,100%), 1fr)); gap:16px 13px; align-items:start; }
 .dt-storehouse__item-slot { min-width:0; }
-.dt-storehouse__item-slot .dt-item { --dt-item-sale-control-height:55px; }
+.dt-storehouse__item-slot .dt-item { --dt-item-sale-control-height:55px; --dt-item-corner-button-size:23px; }
 .dt-storehouse__item-slot .dt-item__tile { border-color:#975578; border-radius:10px; background:radial-gradient(ellipse at 50% 40%,#42263d 0%,#2d1c32 60%,#23182a 100%); }
 .dt-storehouse__item-slot .dt-item__info { background:#39263e; color:#e2b7d6; border-color:#d4a2c4; }
 .dt-storehouse__item-slot .dt-item__info:hover { background:#5b3a56; }
 .dt-storehouse__item-slot .dt-item__stack { top:6px; right:7px; min-height:22px; padding:2px 6px; border-color:#744a67; border-radius:999px; background:#1c1220dc; font-size:12px; }
-.dt-storehouse__item-slot .dt-item__info { top:7px; left:7px; width:23px; height:23px; font-size:14px; }
+.dt-storehouse__item-slot .dt-item__top-actions { top:7px; left:7px; }
+.dt-storehouse__item-slot .dt-item__info { font-size:14px; }
 .dt-storehouse__item-slot .dt-item__name { font: 700 14px/1.2 'Trebuchet MS',sans-serif; bottom:9px; }
 .dt-storehouse__item-slot .dt-item__emoji { font-size:clamp(42px,4.2vw,72px); }
-.dt-storehouse__item-slot .dt-item__sale-area { padding-top:7px; }
+.dt-storehouse__item-slot .dt-item__actions { padding-top:7px; }
 .dt-storehouse__item-slot .dt-item__sell { border-color:#ffcc6e; background:linear-gradient(#e9a444,#c77827 65%,#a45124); color:#fff0d6; text-shadow:0 1px 2px #43200ecc; box-shadow:inset 0 1px 0 #ffe49b66,0 3px 0 #673522; }
 .dt-storehouse__item-slot .dt-item__sell:hover:not(:disabled) { background:linear-gradient(#f8bb5d,#e49740 60%,#af5b2a); }
 .dt-storehouse__item-slot .dt-item--selling .dt-item__sell { background:linear-gradient(#8d669a,#6b477b); border-color:#c08ed2; color:#fff0ff; box-shadow:inset 0 1px 0 #e4c0f155,0 3px 0 #482c50; }

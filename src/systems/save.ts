@@ -369,6 +369,10 @@ export function deserializeGame(json: string): GameState | null {
             const village = restoreVillage(missionId, value);
             if (!village) return null;
             state.villages.set(missionId, village);
+            const mission = CONFIG.missions.find(m => m.id === missionId);
+            if (mission && village.activeDefenderRanks.length < mission.defenderRanks.length) {
+                state.everVisitedMissions.add(missionId);
+            }
         }
 
         const missionIds = new Set(CONFIG.missions.map(mission => mission.id));

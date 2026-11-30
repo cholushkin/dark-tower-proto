@@ -44,10 +44,12 @@ export interface ItemComponentViewModel {
   /** Classification metadata for parent-level tag filters. Never displayed by ItemComponent. */
   readonly tags: readonly string[];
   readonly stack: Readonly<ItemStackDisplay>;
+  readonly canUse?: boolean;
   readonly sale: Readonly<ItemSaleDisplay>;
 }
 
 export type ItemComponentAction =
+  | Readonly<{ type: 'useRequested'; itemId: string }>
   | Readonly<{ type: 'sellRequested'; itemId: string }>
   | Readonly<{ type: 'instantSellRequested'; itemId: string }>
   | Readonly<{ type: 'cancelSaleRequested'; itemId: string }>;

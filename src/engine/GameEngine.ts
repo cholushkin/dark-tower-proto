@@ -4,7 +4,7 @@ import type { Process, RaidProcess, WalkbackProcess } from "../model/types";
 import { realSecondsToGameHours } from "./Clock";
 import { completeRest, completeTreatment, completeTreatmentRestUpTo, assignBeds } from "../systems/recovery";
 import { completeTraining, startTraining as sysStartTraining } from "../systems/trainingHall";
-import { cancelNormalSale, completeSale, startNormalSale as sysStartNormalSale, instantSale as sysInstantSale } from "../systems/storehouse";
+import { cancelNormalSale, completeSale, startNormalSale as sysStartNormalSale, instantSale as sysInstantSale, useItem as sysUseItem } from "../systems/storehouse";
 import { completeUpgrade, purchaseUpgrade as sysPurchaseUpgrade } from "../systems/upgrades";
 import { completeIncrementalUpgrade, purchaseIncremental as sysPurchaseIncremental } from "../systems/incrementalUpgrades";
 import { completeDungeonProcess, assignCells, claimInterrogation as sysClaimInterrogation } from "../systems/dungeon";
@@ -174,6 +174,10 @@ export class GameEngine {
 
     acquireUpgrade(upgradeId: string): boolean {
         return this.state.acquireUpgrade(upgradeId);
+    }
+
+    useItem(stackId: string): string | null {
+        return sysUseItem(this.state, stackId);
     }
 
     startNormalSale(stackId: string): boolean {

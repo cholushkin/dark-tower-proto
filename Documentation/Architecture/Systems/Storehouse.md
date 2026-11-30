@@ -6,13 +6,13 @@
 
 | File | Role |
 |---|---|
-| `src/systems/storehouse.ts` | Sale actions/completion and stack-value/duration math; read-only `fullStackValue` and `instantSaleValue` queries shared with the UI adapter. |
+| `src/systems/storehouse.ts` | Item-use dispatch, stack consumption, sale actions and completion, and sale-value queries shared with the UI adapter. |
 | `src/systems/economy.ts` | shared `creditGold`/`canAfford`/`spend` used by every system, not Storehouse-specific. |
 | `src/model/GameState.ts` | `stacks: ItemStack[]`, `storageSlots()`, `usedSlots()`, `addItems()`, `removeStack()` (`GameState.ts:113-120, 243-264`). |
-| `src/data/config.ts` | `items: ItemDef[]` (id, tags, `maxStackSize`, `baseValueGold`); `constants.saleBaseHours`, `saleHoursPerCopy`, `instantSaleFraction`. |
+| `src/data/config.ts` | Item definitions, starting stock, and sale-tuning constants. |
 | `src/ui/screens/storehouse/StorehouseView.ts` and `.css` | DOM composition, card lifecycle, carousel scrolling and content-sized header layout. No gameplay rules or engine access. |
 | `src/ui/screens/storehouse/StorehouseViewModel.ts` | Display-only models and action contracts. |
-| `src/ui/screens/storehouse/StorehouseAdapter.ts` | Maps engine state and sale-value queries to display models, owns filter state, and routes mutations through engine actions. |
+| `src/ui/screens/storehouse/StorehouseAdapter.ts` | Maps inventory and sales to display models, owns filters, and returns item-use feedback to `App` for the popup. |
 
 ## State owned
 
@@ -30,5 +30,4 @@ upgrade effects that feed one.
 - Selling is the only consumer of `sale_duration_hours = (1 + 0.5·copies) × saleEfficiencyMultiplier`;
   `saleEfficiencyMultiplier()` is a derived `GameState` method reading purchased `saleEfficiency`
   upgrades (`GameState.ts:153-155`), not stored on the sale system itself.
-- To add a new sellable item: edit `CONFIG.items` only. No code change needed unless it needs a new
-  `UpgradeEffect` type.
+- Add new item definitions to `CONFIG.items`. Register new activation effects in `useItem()` and apply effects in the system that owns the affected state.

@@ -67,6 +67,27 @@ export function recoverVillages(state: GameState): void {
     }
 }
 
+function applyVillageAttackResult(state: GameState, missionId: string, week: number, survivors: number[]): void {
+    const village = state.villageState(missionId);
+    if (village.week === week) {
+        village.activeDefenderRanks = survivors;
+        if (survivors.length === 0) {
+            village.raided = true;
+            village.rewards = emptyRewards();
+        }
+    }
+    state.everVisitedMissions.add(missionId);
+}
+
+export function strikeVillageWithDragon(state: GameState): MissionDef | undefined {
+    const targets = [...state.villages].filter(([id, village]) =>
+        village.week === state.week && village.activeDefenderRanks.length > 1 && state.missionState(id) === "AVAILABLE");
+    if (targets.length === 0) return undefined;
+    const [id, village] = targets[randRange(state, [0, targets.length - 1])];
+    applyVillageAttackResult(state, id, state.week, [Math.min(...village.activeDefenderRanks)]);
+    return missionDef(id);
+}
+
 export function unlockTier(state: GameState, tier: number): void {
     if (state.unlockedTiers.has(tier)) return;
     state.unlockedTiers.add(tier);
@@ -154,15 +175,7 @@ export function resolveRaid(state: GameState, process: RaidProcess): RaidReportD
     const defendersRemaining = survivors.defenders.length;
     state.log(`${battleLabel} | ${success ? "Attackers" : "Defenders"} win | Attackers remaining: ${survivors.attackers.length} | Defenders remaining: ${defendersRemaining}`);
 
-    const village = state.villageState(process.missionId);
-    if (village.week === process.raidWeek) {
-        village.activeDefenderRanks = survivors.defenders.map(unit => unit.rank);
-        if (success) {
-            village.raided = true;
-            village.rewards = emptyRewards();
-        }
-    }
-    state.everVisitedMissions.add(process.missionId);
+    applyVillageAttackResult(state, process.missionId, process.raidWeek!, survivors.defenders.map(unit => unit.rank));
     const rewards = success ? copyRewards(process.rewards!) : emptyRewards();
     return {
         missionId: process.missionId, success, squad: [...process.squad],

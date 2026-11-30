@@ -67,11 +67,12 @@ export function buildRaidReportViewModel(engine: GameEngine, missionId: string):
   const raidWeek = draft.raidWeek ?? state.week;
   const oldWeek = raidWeek < state.week;
   const village = state.villageState(missionId);
-  const defendersKnown = draft.defendersBefore !== undefined && draft.defenderLosses !== undefined && draft.defendersRemaining !== undefined;
+  const { defendersBefore, defendersRemaining } = draft;
+  const garrisonSize = Math.max(mission.defenderRanks.length, defendersBefore ?? 0);
   const recoveryIn = fmtHours(Math.max(0, (state.week + 1) * CONFIG.constants.weekDays * 24 - state.hours));
   const injuredCount = draft.injuredMinionIds.length;
-  const defenderResultLabel = defendersKnown
-    ? `Defenders incapacitated: ${draft.defenderLosses} · Remaining: ${draft.defendersRemaining} of ${draft.defendersBefore}`
+  const defenderResultLabel = defendersRemaining !== undefined
+    ? `Defenders incapacitated: ${garrisonSize - defendersRemaining} · Remaining: ${defendersRemaining} of ${garrisonSize}`
     : 'Defender results were not recorded in this older report.';
   const recoveryLabel = oldWeek
     ? `Week ${raidWeek + 1} report. The village has recovered for the current week (${village.activeDefenderRanks.length}/${mission.defenderRanks.length} defenders).`

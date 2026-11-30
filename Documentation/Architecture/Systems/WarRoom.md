@@ -6,7 +6,7 @@
 
 | File | Role |
 |---|---|
-| `src/systems/world.ts` | Village initialization and recovery, raid validation and launch snapshots, battle setup, and report creation. |
+| `src/systems/world.ts` | Village initialization, recovery and Dragon effects, raid validation and launch snapshots, battle setup, and report creation. |
 | `src/systems/battle.ts` | Target selection, simultaneous damage resolution, and turn logging. |
 | `src/systems/raidReport.ts` | Claim rewards, conditions, and permanent progression; see [`../Features/RaidLifecycle.md`](../Features/RaidLifecycle.md). |
 | `src/model/GameState.ts` | Mission selection, village queries, mission availability, and progression state. |

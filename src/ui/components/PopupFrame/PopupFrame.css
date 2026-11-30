@@ -46,6 +46,7 @@
 .dt-stat:last-child{border-bottom:0}.dt-stat__icon{font-size:23px;line-height:1}.dt-stat__label{font-size:17px}.dt-stat__value{font-size:21px;color:#fff0d2;white-space:nowrap}.dt-stat__value--positive{color:#ffd25a}.dt-stat__value--negative{color:#f58a9d}
 .dt-ending-stats{background:#2e1b37;border:1px solid #734263;border-radius:10px;padding:3px 8px;}
 .dt-ending-message{text-align:center;font-size:17px;line-height:1.44;color:#ebd2e5;max-width:650px;margin:0 auto 2px;}
+.dt-popup--item-use{width:min(90%,480px);}
 @media(max-width:720px){
 .dt-popup-caption:has(.dt-popup-caption__close){padding-inline:48px;}
 .dt-popup-caption__close{right:9px;width:37px;height:37px;}

@@ -100,7 +100,7 @@ function buildMissionDetail(engine: GameEngine, ui: WarRoomUiState, missionId: s
       description: liveState === 'RUNNING' ? 'Time until this raid resolves, in game hours.' : 'Fixed raid duration in game hours.' },
     { id: 'defenders', icon: '🛡️',
       value: defendersKnown ? `Defenders: ${defenderCount} · Recovering: ${Math.max(0, garrisonSize - defenderCount)}` : 'Defenders unknown',
-      description: defendersKnown ? `${defenderCount} defenders can fight. The garrison recovers at the start of next week, in ${recoveryIn}.` : 'Raid this village once or complete Enemy Intelligence I to reveal defender counts.' },
+      description: defendersKnown ? `${defenderCount} defenders can fight. The garrison recovers at the start of next week, in ${recoveryIn}.` : 'Attack this village once or complete Enemy Intelligence I to reveal defender counts.' },
   ];
   if (scouted && defenderCount > 0) {
     const rankedCounts = CONFIG.ranks.map(({ rank }) => ({

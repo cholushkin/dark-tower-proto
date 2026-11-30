@@ -30,9 +30,12 @@ export function mountItemComponent(
   root.className = 'dt-item';
   root.innerHTML = `
     <div class="dt-item__tile">
-      <button class="dt-item__info dt-item__corner" type="button" aria-label="Item information" aria-describedby="${infoTooltipId}">
-        i<span id="${infoTooltipId}" class="dt-item__tooltip dt-item__tooltip--left" role="tooltip"></span>
-      </button>
+      <div class="dt-item__top-actions dt-item__corner">
+        <button class="dt-item__info" type="button" aria-label="Item information" aria-describedby="${infoTooltipId}">
+          i<span id="${infoTooltipId}" class="dt-item__tooltip dt-item__tooltip--left" role="tooltip"></span>
+        </button>
+        <button class="dt-item__use" type="button" aria-haspopup="dialog" hidden>USE</button>
+      </div>
       <span class="dt-item__stack dt-item__corner" tabindex="0" aria-describedby="${stackTooltipId}">
         <span class="dt-item__stack-label"></span>
         <span id="${stackTooltipId}" class="dt-item__tooltip dt-item__tooltip--right" role="tooltip"></span>
@@ -43,7 +46,7 @@ export function mountItemComponent(
       </div>
       <div class="dt-item__name"></div>
     </div>
-    <div class="dt-item__sale-area">
+    <div class="dt-item__actions">
       <button class="dt-item__sell" type="button">
         <span class="dt-item__sell-label"></span>
         <span class="dt-item__progress" aria-hidden="true" hidden>
@@ -69,6 +72,7 @@ export function mountItemComponent(
   const emoji = required<HTMLElement>('.dt-item__emoji');
   const texture = required<HTMLImageElement>('.dt-item__texture');
   const name = required<HTMLElement>('.dt-item__name');
+  const use = required<HTMLButtonElement>('.dt-item__use');
   const sell = required<HTMLButtonElement>('.dt-item__sell');
   const sellLabel = required<HTMLElement>('.dt-item__sell-label');
   const instantSell = required<HTMLButtonElement>('.dt-item__instant-sell');
@@ -80,6 +84,9 @@ export function mountItemComponent(
     if (!disposed) onAction({ type, itemId: model.id });
   };
 
+  use.addEventListener('click', () => {
+    if (model.canUse) dispatch('useRequested');
+  }, { signal: abort.signal });
   sell.addEventListener('click', () => {
     if (model.sale.status === 'selling') dispatch('cancelSaleRequested');
     else if (model.sale.canSell) dispatch('sellRequested');
@@ -125,6 +132,8 @@ export function mountItemComponent(
     root.classList.toggle('dt-item--disabled', model.sale.status === 'ready' && !model.sale.canSell);
 
     name.textContent = model.title;
+    use.hidden = !model.canUse;
+    use.setAttribute('aria-label', `Use ${model.title}`);
     info.setAttribute('aria-label', `About ${model.title}`);
     infoTooltip.textContent = model.description;
     stackLabel.textContent = model.stack.label;

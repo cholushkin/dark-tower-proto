@@ -9,7 +9,7 @@ import '../../components/RoomSlot.css';
 interface MountedCard<T> { host: HTMLElement; handle: T; }
 
 /**
- * Engine-agnostic Storehouse UI. It composes the unmodified shared ItemComponent.
+ * Engine-agnostic Storehouse UI. It composes the shared ItemComponent.
  * Game/upgrade/reward/eligibility decisions belong to the calling adapter.
  * Only DOM, selection appearance, carousel scrolling and mount lifecycle live here.
  */

@@ -59,7 +59,7 @@ export class GameState {
     unlockedTiers = new Set<number>();
     /** Missions ever successfully claimed (permanent) — drives World Tier unlocks only. */
     everClaimedMissions = new Set<string>();
-    /** Missions ever raided (success or failure), for the World Map "raided before" flag. */
+    /** Missions attacked at least once, which reveals the active defender count. */
     everVisitedMissions = new Set<string>();
     /** Week of the last successful raid, independent of permanent completion. */
     missionClaimedWeek = new Map<string, number>();

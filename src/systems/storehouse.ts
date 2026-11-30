@@ -2,9 +2,33 @@ import { CONFIG } from "../data/config";
 import type { GameState } from "../model/GameState";
 import type { SaleProcess } from "../model/types";
 import { creditGold } from "./economy";
+import { strikeVillageWithDragon } from "./world";
 
 function itemDef(itemId: string) {
     return CONFIG.items.find(i => i.id === itemId)!;
+}
+
+/** Returns feedback for a usable stack and consumes one copy only when its effect succeeds. */
+export function useItem(state: GameState, stackId: string): string | null {
+    const stack = state.stacks.find(s => s.id === stackId);
+    if (!stack || stack.count < 1) return null;
+
+    let message: string;
+    switch (itemDef(stack.itemId).useEffect) {
+        case "dragon": {
+            const mission = strikeVillageWithDragon(state);
+            if (!mission) return "The Dragon needs a village you can raid with at least two defenders.";
+            message = `The Dragon struck ${mission.name} and left one defender. Raid the village to claim its rewards.`;
+            break;
+        }
+        default:
+            return null;
+    }
+
+    stack.count -= 1;
+    if (stack.count === 0) state.removeStack(stack.id);
+    state.log(message);
+    return message;
 }
 
 export function fullStackValue(itemId: string, count: number): number {

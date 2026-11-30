@@ -18,6 +18,7 @@ const TAG_OPTIONS: ReadonlyArray<{ id: string; title: string; icon: string }> = 
   { id: 'materials', title: 'Materials', icon: '🪨' },
   { id: 'ingridients', title: 'Ingredients', icon: '🌿' },
   { id: 'weapons', title: 'Weapons', icon: '🗡️' },
+  { id: 'consumables', title: 'Consumables', icon: '✨' },
 ];
 
 export function createStorehouseUiState(): StorehouseUiState {
@@ -47,10 +48,11 @@ export function buildStorehouseViewModel(engine: GameEngine, ui: StorehouseUiSta
     return {
       id: stack.id,
       title: def.name,
-      description: `${def.name} — base value ${def.baseValueGold}g each.`,
+      description: def.description ?? `${def.name} — base value ${def.baseValueGold}g each.`,
       icon: itemIconFor(stack.itemId),
       tags: def.tags,
       stack: { label: `× ${stack.count}`, tooltip: `${stack.count} of ${def.maxStackSize} in stack` },
+      canUse: def.useEffect !== undefined,
       sale: {
         status: 'ready',
         sellLabel: `Sell · ${goldValue} 🪙`,
@@ -69,7 +71,7 @@ export function buildStorehouseViewModel(engine: GameEngine, ui: StorehouseUiSta
       return {
         id: selling.stackId,
         title: def.name,
-        description: `${def.name} — base value ${def.baseValueGold}g each.`,
+        description: def.description ?? `${def.name} — base value ${def.baseValueGold}g each.`,
         icon: itemIconFor(selling.itemId),
         tags: def.tags,
         stack: { label: `× ${selling.count}`, tooltip: `${selling.count} of ${def.maxStackSize} in stack` },
@@ -113,11 +115,11 @@ export function buildStorehouseViewModel(engine: GameEngine, ui: StorehouseUiSta
   };
 }
 
-export function handleStorehouseAction(engine: GameEngine, ui: StorehouseUiState, action: StorehouseAction): void {
+export function handleStorehouseAction(engine: GameEngine, ui: StorehouseUiState, action: StorehouseAction): string | null {
   switch (action.type) {
     case 'upgradeRequested':
       requestRoomUpgrade(engine, 'storehouse', action.upgradeId);
-      return;
+      return null;
     case 'filterToggled':
       if (action.tag === 'all') {
         for (const tag of TAG_OPTIONS) ui.activeTags.add(tag.id);
@@ -126,15 +128,17 @@ export function handleStorehouseAction(engine: GameEngine, ui: StorehouseUiState
       } else if (TAG_OPTIONS.some(tag => tag.id === action.tag)) {
         ui.activeTags.add(action.tag);
       }
-      return;
+      return null;
+    case 'useRequested':
+      return engine.useItem(action.itemId);
     case 'sellRequested':
       engine.startNormalSale(action.itemId);
-      return;
+      return null;
     case 'instantSellRequested':
       engine.instantSale(action.itemId);
-      return;
+      return null;
     case 'cancelSaleRequested':
       engine.cancelNormalSale(action.itemId);
-      return;
+      return null;
   }
 }

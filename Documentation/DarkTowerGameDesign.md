@@ -135,7 +135,7 @@ The intended design currently has **no confirmed hard population cap**. Sustaina
 
 ### 4.1 Storehouse
 
-The **Storehouse** is the complete management location for all physical items, stacks, available capacity, and selling. There is no separate Inventory UI.
+The **Storehouse** manages physical items, stacks, available capacity, item use, and sales.
 
 **Storage:**
 
@@ -147,6 +147,12 @@ The **Storehouse** is the complete management location for all physical items, s
 - Identical copies may occupy multiple stacks. Items may be sold or consumed as costs for upgrades.
 - Loot that cannot fit during Claim is **silently discarded** under the ordered acceptance rule (§6.2).
 - **Gold and Crystals** are currencies shown in the HUD; they do not occupy Storehouse slots.
+
+**Item use**
+
+- Items with an activation effect show **Use** in the Storehouse. A successful use consumes one copy and frees the slot when the stack is empty.
+- **Dragon** chooses a random available village with at least two defenders and leaves its weakest defender alive. A popup names the village. The village's rewards and mission completion follow the normal raid and Claim flow. If there is no eligible village, the player keeps the Dragon.
+- New prototype games start with one Dragon for testing.
 
 **Sales:**
 
@@ -253,7 +259,7 @@ The **War Room** is the home for **both** the full minion roster and the **World
 
 Two independent upgrade series improve mission information:
 
-- **Enemy Intelligence** I reveals defender counts and the rank breakdown of the active garrison. A first completed visit also reveals defender counts, including beneath the map flag. Enemy Intelligence II reveals the village's current weekly Gold and Crystal stock.
+- **Enemy Intelligence** I reveals defender counts and the rank breakdown of the active garrison. The first attack on a village also reveals its active defender count beneath the map flag. Enemy Intelligence II reveals the village's current weekly Gold and Crystal stock.
 - **Loot Intelligence:** upgrades progressively reveal possible loot item types, resources, and estimated drop probability ranges. Early levels may conceal item types entirely.
 
 The War Room always displays the configured raid duration.
@@ -333,7 +339,7 @@ A raid snapshots the launch week's active defender ranks and rewards. An old-wee
 **Raid Report** is a popup opened from the corresponding mission in the **War Room**, and uses the same interface for successful and failed raids.
 
 - A finished raid appears as `COMPLETED_UNCLAIMED` until Claim.
-- The popup displays mission information, defender losses, weekly recovery timing, rewards found, and the participating minions' conditions. Old-week reports identify their week separately from the village's current state. Loot and prisoners form adjacent collections, followed by squad information.
+- The popup displays mission information, cumulative defender losses for the raid's week, weekly recovery timing, rewards found, and the participating minions' conditions. Old-week reports identify their week separately from the village's current state. Loot and prisoners form adjacent collections, followed by squad information.
 - Opening Raid Report **pauses game time**.
 - Closing the popup without Claim does not credit rewards, free minions, or complete the mission.
 - One **Claim** action confirms the entire outcome, even when the raid failed.

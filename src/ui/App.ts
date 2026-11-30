@@ -2,6 +2,8 @@ import { GameEngine } from '../engine/GameEngine';
 import type { GameState } from '../model/GameState';
 import { clearSavedGame, saveGame, serializeGame } from '../systems/save';
 import { asset } from './screens/assets';
+import { actionButton, createPopupFrame, element } from './components/PopupFrame/PopupFrame';
+import './components/PopupFrame/PopupFrame.css';
 import { mountAppShell } from './shell/AppShell';
 import type { AppShellHandle } from './shell/AppShell.types';
 import { mountTimeWidget } from './shell/TimeWidget';
@@ -102,6 +104,7 @@ export class App {
   private gameOverView: GameOverView | null = null;
   private victoryView: VictoryView | null = null;
   private interrogationResultView: ReturnType<typeof mountInterrogationResultView> | null = null;
+  private itemUseResultOpen = false;
   private pausedBeforeInterrogation = false;
   private newWeekDismissedForWeek: number | null = null;
   private victoryDismissed = false;
@@ -183,7 +186,7 @@ export class App {
     const loop = (now: number) => {
       const deltaSeconds = (now - lastTime) / 1000;
       lastTime = now;
-      this.engine.tick(deltaSeconds);
+      if (!this.itemUseResultOpen) this.engine.tick(deltaSeconds);
       sinceRefresh += deltaSeconds;
       if (sinceRefresh >= REFRESH_INTERVAL_SECONDS) {
         sinceRefresh = 0;
@@ -218,7 +221,8 @@ export class App {
 
     if (screen === 'storehouse') {
       const view: StorehouseViewHandle = mountStorehouseView(host, buildStorehouseViewModel(this.engine, this.storehouseUi), action => {
-        handleStorehouseAction(this.engine, this.storehouseUi, action);
+        const message = handleStorehouseAction(this.engine, this.storehouseUi, action);
+        if (message) this.openItemUseResult(message);
         this.refresh();
       });
       this.screenView = view as ScreenHandle<unknown>;
@@ -272,7 +276,34 @@ export class App {
     this.shell.slots.overlay.replaceChildren();
   }
   private hasOpenOverlay(): boolean {
-    return !!(this.payrollView || this.raidReportView || this.newWeekView || this.gameOverView || this.victoryView || this.interrogationResultView);
+    return this.itemUseResultOpen || !!(this.payrollView || this.raidReportView || this.newWeekView || this.gameOverView || this.victoryView || this.interrogationResultView);
+  }
+
+  private openItemUseResult(message: string): void {
+    if (this.hasOpenOverlay()) return;
+    const opener = document.activeElement;
+    const fallback = opener?.closest<HTMLElement>('[tabindex="0"]');
+    const frame = createPopupFrame({ title: 'Item Use', modifier: 'item-use' });
+    const description = element('p', 'dt-ending-message', message);
+    description.id = 'dt-item-use-description';
+    frame.root.setAttribute('aria-describedby', description.id);
+    frame.body.append(description);
+    const close = () => {
+      this.itemUseResultOpen = false;
+      this.hideOverlay();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      else fallback?.focus();
+      this.refresh();
+    };
+    const ok = actionButton('OK', 'gold', close);
+    frame.footer.append(ok);
+    frame.root.addEventListener('keydown', event => {
+      if (event.key === 'Tab') event.preventDefault();
+      if (event.key === 'Escape') close();
+    });
+    this.itemUseResultOpen = true;
+    this.showOverlay(frame.root);
+    ok.focus();
   }
 
   private openInterrogationResult(): void {
@@ -436,7 +467,7 @@ export class App {
       week: state.week + 1,
       hour: Math.floor(state.hours % 24),
       minute: Math.floor((state.hours % 1) * 60),
-      paused: state.paused,
+      paused: state.paused || this.itemUseResultOpen,
       speed: state.speed,
       expanded: this.timeExpanded,
     };

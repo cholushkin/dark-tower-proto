@@ -3,7 +3,7 @@ import type { PrisonerDef } from './src/data/types';
 import { buildDungeonViewModel, handleDungeonAction } from './src/ui/screens/dungeon/DungeonAdapter';
 import { buildRaidReportViewModel, handleRaidReportAction } from './src/ui/screens/raid-report/RaidReportAdapter';
 import { playbackRounds } from './src/ui/screens/battle-visualization/BattlePlayback';
-import { buildStorehouseViewModel, createStorehouseUiState } from './src/ui/screens/storehouse/StorehouseAdapter';
+import { buildStorehouseViewModel, createStorehouseUiState, handleStorehouseAction } from './src/ui/screens/storehouse/StorehouseAdapter';
 import { buildTrainingHallViewModel, createTrainingHallUiState, handleTrainingHallAction } from './src/ui/screens/training-hall/TrainingHallAdapter';
 import { buildQuartersViewModel } from './src/ui/screens/quarters/QuartersAdapter';
 import { buildInfirmaryViewModel } from './src/ui/screens/infirmary/InfirmaryAdapter';
@@ -785,12 +785,14 @@ console.log("\n[19] Room slot presentation and roster training");
     const engine = new GameEngine();
     const ui = createStorehouseUiState();
     const inventory = buildStorehouseViewModel(engine, ui);
-    check(inventory.items.length === 5 && inventory.vacantSlots === 3, 'initial storage shows five item cards and three vacancies');
+    const initialVacancies = CONFIG.startingBalance.storageSlots - CONFIG.startingItems.length;
+    check(inventory.items.length === CONFIG.startingItems.length && inventory.vacantSlots === initialVacancies,
+        'initial storage shows each starting item and the remaining vacancies');
     engine.startNormalSale(engine.state.stacks[0].id);
-    check(buildStorehouseViewModel(engine, ui).vacantSlots === 3, 'selling items retain their occupied slots');
+    check(buildStorehouseViewModel(engine, ui).vacantSlots === initialVacancies, 'selling items retain their occupied slots');
     ui.activeTags.clear();
     const filtered = buildStorehouseViewModel(engine, ui);
-    check(filtered.items.length === 0 && filtered.vacantSlots === 3, 'filters do not turn hidden items into vacancies');
+    check(filtered.items.length === 0 && filtered.vacantSlots === initialVacancies, 'filters do not turn hidden items into vacancies');
     const trainingUi = createTrainingHallUiState();
     engine.state.gold = 100000;
     engine.state.acquiredUpgrades.add("th_unlock_1_2");
@@ -815,6 +817,72 @@ console.log("\n[19] Room slot presentation and roster training");
     assignBeds(patient.state, patient.state.hours);
     const healing = buildInfirmaryViewModel(patient).beds.find(bed => bed.occupant)?.occupant;
     check(!!healing && healing.card.conditions.some(condition => condition.id === 'injured'), 'treatment beds retain minion condition information');
+}
+
+console.log("\n[19a] Storehouse item use and the Dragon");
+{
+    const engine = new GameEngine(new GameState(() => 0.99));
+    const state = engine.state;
+    const ui = createStorehouseUiState();
+    const dragon = state.stacks.find(stack => stack.itemId === 'dragon')!;
+    const treasure = state.stacks.find(stack => stack.itemId === 'golden_cup')!;
+    const inventory = buildStorehouseViewModel(engine, ui);
+    check(dragon.count === 1 && inventory.items.some(card => card.id === dragon.id && card.canUse), 'the starter Dragon shows Use');
+    check(inventory.items.every(card => card.id === dragon.id || !card.canUse)
+        && engine.useItem(treasure.id) === null, 'ordinary items cannot be used');
+    check(engine.startNormalSale(dragon.id) && engine.useItem(dragon.id) === null
+        && !buildStorehouseViewModel(engine, ui).items.find(card => card.id === dragon.id)?.canUse,
+        'the Dragon cannot be used while reserved for sale');
+    check(engine.cancelNormalSale(dragon.id) && state.addItems('dragon', 1) === 0, 'a second Dragon stacks with the first');
+
+    const available = state.activeMissions().filter(mission => state.missionState(mission.id) === 'AVAILABLE');
+    const target = available.at(-1)!;
+    const mapUi = createWarRoomUiState();
+    check(buildWarRoomViewModel(engine, mapUi).missions.every(pin => pin.defendersLabel === undefined),
+        'the map hides defender counts before any attacks');
+    state.villageState(target.id).activeDefenderRanks[0] = 3;
+    const otherVillages = JSON.stringify([...state.villages].filter(([id]) => id !== target.id));
+    const rewards = state.villageState(target.id).rewards;
+    const gold = state.gold;
+    const useMessage = handleStorehouseAction(engine, ui, { type: 'useRequested', itemId: dragon.id });
+    const afterUse = buildStorehouseViewModel(engine, ui);
+    check(afterUse.items.find(card => card.id === dragon.id)?.stack.label === '× 1'
+        && !!useMessage?.includes(target.name), 'one use consumes one copy and returns the village name for the popup');
+    check(state.villageState(target.id).activeDefenderRanks.join(',') === '1'
+        && JSON.stringify([...state.villages].filter(([id]) => id !== target.id)) === otherVillages,
+        'only the chosen village loses defenders and its weakest survives');
+    check(buildWarRoomViewModel(engine, mapUi).missions.every(pin => pin.defendersLabel === (pin.id === target.id ? '1' : undefined)),
+        'the Dragon reveals one surviving defender on the attacked village pin');
+    check(state.missionState(target.id) === 'AVAILABLE' && !state.everClaimedMissions.has(target.id)
+        && state.pendingReports.size === 0 && state.gold === gold && state.villageState(target.id).rewards === rewards,
+        'the Dragon leaves the mission open and its rewards in the village');
+
+    const olderSave = JSON.parse(serializeGame(state));
+    olderSave.state.everVisitedMissions = [];
+    let restored = new GameEngine(deserializeGame(JSON.stringify(olderSave))!);
+    check(restored.state.stacks.find(stack => stack.id === dragon.id)?.count === 1
+        && restored.state.villageState(target.id).activeDefenderRanks.join(',') === '1', 'the consumed item and surviving defender persist across saves');
+    check(buildWarRoomViewModel(restored, mapUi).missions.find(pin => pin.id === target.id)?.defendersLabel === '1',
+        'older saves reveal a damaged village even when its visit was unrecorded');
+    check(restored.launchRaid(target.id, restored.state.minions.map(minion => minion.id)), 'the weakened village takes a normal raid');
+    restored = new GameEngine(deserializeGame(serializeGame(restored.state))!);
+    restored.forceCompleteProcess(findProcess(restored, 'raid').id);
+    restored = new GameEngine(deserializeGame(serializeGame(restored.state))!);
+    const garrisonSize = target.defenderRanks.length;
+    check(buildRaidReportViewModel(restored, target.id)?.defenderResultLabel === `Defenders incapacitated: ${garrisonSize} · Remaining: 0 of ${garrisonSize}`,
+        'the restored report shows cumulative village losses after item use and a raid');
+    check(restored.state.pendingReports.get(target.id)?.defendersBefore === 1 && restored.claimReport(target.id)
+        && restored.state.gold === gold + rewards.gold && restored.state.everClaimedMissions.has(target.id),
+        'the normal report and claim award the village rewards and mark it complete');
+
+    for (const mission of available.slice(0, -1)) restored.state.villageState(mission.id).activeDefenderRanks = [1];
+    const unavailableMessage = handleStorehouseAction(restored, ui, { type: 'useRequested', itemId: dragon.id });
+    check(!!unavailableMessage?.includes('at least two defenders') && restored.state.stacks.some(stack => stack.id === dragon.id),
+        'the Dragon is kept when no village is eligible');
+    restored.state.villageState(available[0].id).activeDefenderRanks = [1, 1];
+    handleStorehouseAction(restored, ui, { type: 'useRequested', itemId: dragon.id });
+    check(!restored.state.stacks.some(stack => stack.id === dragon.id) && restored.useItem(dragon.id) === null,
+        'using the last copy removes the stack and stale clicks have no effect');
 }
 
 
@@ -854,15 +922,15 @@ console.log("\n[21] Failed raids, persistent damage, and recovery");
     const state = engine.state;
     const id = 't1_millbrook';
     const squad = state.minions.map(m => m.id);
-    state.villageState(id).activeDefenderRanks = [1, 4];
+    state.villageState(id).activeDefenderRanks = [1, 4, 4];
     const stock = JSON.stringify(state.villageState(id).rewards);
     engine.launchRaid(id, squad);
     state.rng = () => 0;
     engine.forceCompleteProcess(findProcess(engine, 'raid').id);
     const report = state.pendingReports.get(id)!;
-    check(!report.success && report.defenderLosses === 1 && report.defendersRemaining === 1, 'defenders win when attackers fall and a defender survives');
+    check(!report.success && report.defenderLosses === 1 && report.defendersRemaining === 2, 'defenders win when attackers fall and defenders survive');
     check(buildRaidReportViewModel(engine, id)?.claim.label === 'Teleport to Tower', 'a defeat report offers to teleport the squad to the tower');
-    check(state.villageState(id).activeDefenderRanks.join(',') === '4', 'only the surviving defender rank persists in village state');
+    check(state.villageState(id).activeDefenderRanks.join(',') === '4,4', 'only the surviving defender ranks persist in village state');
     check(JSON.stringify(state.villageState(id).rewards) === stock, 'failed raids do not consume or reroll weekly stock');
     check(report.goldFound === 0 && report.crystalsFound === 0 && report.lootCopies.length === 0 && report.prisonersFound.length === 0, 'defeat reserves no village rewards');
     check(state.missionState(id) === 'COMPLETED_UNCLAIMED' && !canLaunchRaid(state, id, squad), 'unclaimed failure keeps the village and squad reserved');
@@ -877,9 +945,11 @@ console.log("\n[21] Failed raids, persistent damage, and recovery");
     state.minions[0].rank = 5;
     check(engine.launchRaid(id, squad), 'recovered squad retries with no fee or retry limit');
     const retry = findProcess(engine, 'raid') as RaidProcess;
-    check(retry.defenderRanks?.join(',') === '4', 'the retry snapshots only surviving ranks');
+    check(retry.defenderRanks?.join(',') === '4,4', 'the retry snapshots only surviving ranks');
     engine.forceCompleteProcess(retry.id);
     check(state.pendingReports.get(id)!.success, 'retry can succeed against the smaller garrison');
+    check(buildRaidReportViewModel(engine, id)?.defenderResultLabel === 'Defenders incapacitated: 3 · Remaining: 0 of 3',
+        'the retry report counts defender losses from both raids');
     engine.claimReport(id);
     check(state.missionState(id) === 'COOLDOWN' && state.everClaimedMissions.has(id), 'successful Claim keeps village unavailable for this week');
     check(state.villageState(id).activeDefenderRanks.length === 0 && state.villageState(id).rewards.gold === 0, 'victory consumes the current garrison and stock');

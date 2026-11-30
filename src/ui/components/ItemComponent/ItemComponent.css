@@ -27,20 +27,26 @@
 .dt-item:hover .dt-item__tile, .dt-item:focus-within .dt-item__tile { border-color: #a38ab3; }
 .dt-item:focus-within, .dt-item:hover { position: relative; z-index: 3; }
 .dt-item__corner { position: absolute; z-index: 4; top: 11px; }
-.dt-item__info {
+.dt-item__top-actions {
   left: 11px;
+  display: flex;
+  gap: 5px;
+}
+.dt-item__info, .dt-item__use {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--dt-item-corner-button-size, 28px);
+  height: var(--dt-item-corner-button-size, 28px);
   padding: 0;
   border: 1px solid #ffdf82;
   border-radius: 50%;
   color: #2d2230;
   background: var(--dt-item-yellow);
-  font: 800 italic 17px Georgia, serif;
-  cursor: help;
 }
+.dt-item__info { font: 800 italic 17px Georgia, serif; cursor: help; }
+.dt-item__use { font: 900 9px/1 var(--dt-font, system-ui, sans-serif); cursor: pointer; }
+.dt-item__use:hover { background: #ffe094; }
 .dt-item__stack {
   right: 11px;
   display: inline-flex;
@@ -94,7 +100,7 @@
   text-shadow: 0 2px 4px #0d0815;
   overflow-wrap: anywhere;
 }
-.dt-item__sale-area {
+.dt-item__actions {
   display: flex;
   flex-direction: column;
   gap: 6px;
