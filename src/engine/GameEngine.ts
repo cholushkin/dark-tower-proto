@@ -36,6 +36,10 @@ export class GameEngine {
         this.state.paused = paused;
     }
 
+    dismissNewWeekAnnouncement(): void {
+        this.state.paydayAnnouncement = null;
+    }
+
     setSpeed(speed: number): void {
         this.state.speed = speed;
     }
@@ -43,7 +47,7 @@ export class GameEngine {
     private advance(deltaHours: number): void {
         const target = this.state.hours + deltaHours;
         let guard = 0;
-        while (this.state.hours < target - 1e-9 && guard++ < 100000) {
+        while (!this.state.paused && this.state.hours < target - 1e-9 && guard++ < 100000) {
             const nextDayBoundary = (Math.floor(this.state.hours / 24) + 1) * 24;
             const stepTo = Math.min(nextDayBoundary, target);
             this.completeProcessesUpTo(stepTo);

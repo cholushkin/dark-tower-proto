@@ -7,11 +7,13 @@ import { buildStorehouseViewModel, createStorehouseUiState, handleStorehouseActi
 import { buildTrainingHallViewModel, createTrainingHallUiState, handleTrainingHallAction } from './src/ui/screens/training-hall/TrainingHallAdapter';
 import { buildQuartersViewModel } from './src/ui/screens/quarters/QuartersAdapter';
 import { buildInfirmaryViewModel } from './src/ui/screens/infirmary/InfirmaryAdapter';
+import { buildNewWeekViewModel, handleNewWeekAction } from './src/ui/screens/new-week/NewWeekAdapter';
 /**
  * Headless end-to-end smoke test for the Dark Tower prototype engine (no DOM/browser needed).
  * Run with `npm run selftest`. Throws (non-zero exit) on the first failed assertion.
  */
 import { CONFIG } from "./src/data/config";
+import weeksData from "./src/data/weeks.json";
 import { GameEngine } from "./src/engine/GameEngine";
 import { GameState } from "./src/model/GameState";
 import { canLaunchRaid, initializeVillages, missionDef, recoverVillages, resolveRaid } from "./src/systems/world";
@@ -465,6 +467,56 @@ console.log("\n[10] Payroll and bankruptcy");
     check(broke.state.gameOver === "bankruptcy", "unpaid payroll at the deadline ends the game in bankruptcy");
 }
 
+// --- 10a. Weekly events and rewards ---
+console.log("\n[10a] Weekly rewards");
+{
+    const randomWeeks = weeksData.filter(week => week.weekNumber === undefined);
+    const kingIndex = randomWeeks.findIndex(week => week.title === 'Week of the King');
+    const state = new GameState(() => (kingIndex + 0.5) / randomWeeks.length);
+    const engine = new GameEngine(state);
+    const realWeekSeconds = CONFIG.constants.dayLengthRealSeconds * CONFIG.constants.weekDays;
+    const itemCount = (inventory: GameState, itemId: string) => inventory.stacks
+        .filter(stack => stack.itemId === itemId).reduce((total, stack) => total + stack.count, 0);
+    const initialCrowns = itemCount(state, 'ancient_crown');
+    check(itemCount(state, 'dragon') === 0, 'new games start without a Dragon');
+
+    engine.tick(realWeekSeconds * 2);
+    const king = buildNewWeekViewModel(engine);
+    check(state.week === 1 && state.paused && !!king?.weekName.includes('Week of the King'),
+        'a large tick stops at the first payday and can draw the Week of the King');
+    check(itemCount(state, 'ancient_crown') === initialCrowns + 1 && !!king?.rewardMessage?.includes('Ancient Crown')
+        && itemCount(state, 'dragon') === 0, 'the King grants a crown and announces it at the start of the week');
+    state.gold += state.weeklySalary();
+    check(engine.payPayroll(), 'paying the first payroll lets the game reach Week 3');
+    handleNewWeekAction(engine, { type: 'continueRequested' }, { dismiss() {}, openPayroll() {} });
+
+    state.addItems('wheat_sack', 100);
+    check(state.usedSlots() === state.storageSlots(), 'the Storehouse is full before the scheduled reward');
+    engine.tick(realWeekSeconds);
+    const dragon = buildNewWeekViewModel(engine);
+    check(dragon?.weekLabel === 'Week 3' && dragon.weekName.includes('Week of the Dragon')
+        && !!dragon.rewardMessage?.includes('Dragon'), 'Week 3 shows the scheduled Dragon event and reward message');
+    check(itemCount(state, 'dragon') === 1 && state.addItems('enchanted_gem', 1) === 1,
+        'the gift arrives immediately even when ordinary loot cannot fit');
+
+    const restored = new GameEngine(deserializeGame(serializeGame(state))!);
+    check(itemCount(restored.state, 'dragon') === 1 && buildNewWeekViewModel(restored)?.rewardMessage === dragon?.rewardMessage,
+        'loading preserves the reward and message without granting a duplicate');
+    handleNewWeekAction(restored, { type: 'openPayrollRequested' }, { dismiss() {}, openPayroll() {} });
+    const dismissed = new GameEngine(deserializeGame(serializeGame(restored.state))!);
+    check(buildNewWeekViewModel(dismissed) === null && dismissed.state.paydayPending && itemCount(dismissed.state, 'dragon') === 1,
+        'dismissal survives a reload and leaves the salary obligation and gift in place');
+
+    dismissed.payPayroll();
+    dismissed.setPaused(false);
+    dismissed.state.rng = () => 0;
+    dismissed.tick(realWeekSeconds);
+    const rat = buildNewWeekViewModel(dismissed);
+    check(rat?.weekLabel === 'Week 4' && rat.weekName.includes('Week of the Rat')
+        && rat.rewardMessage === undefined && itemCount(dismissed.state, 'dragon') === 1,
+        'the next random week can show flavor alone and does not grant another Dragon');
+}
+
 // --- 11. Incremental upgrades: the Quarters bed price doubles after each build ---
 console.log("\n[11] Incremental upgrades");
 {
@@ -824,10 +876,11 @@ console.log("\n[19a] Storehouse item use and the Dragon");
     const engine = new GameEngine(new GameState(() => 0.99));
     const state = engine.state;
     const ui = createStorehouseUiState();
+    state.addItems('dragon', 1);
     const dragon = state.stacks.find(stack => stack.itemId === 'dragon')!;
     const treasure = state.stacks.find(stack => stack.itemId === 'golden_cup')!;
     const inventory = buildStorehouseViewModel(engine, ui);
-    check(dragon.count === 1 && inventory.items.some(card => card.id === dragon.id && card.canUse), 'the starter Dragon shows Use');
+    check(dragon.count === 1 && inventory.items.some(card => card.id === dragon.id && card.canUse), 'the Dragon shows Use');
     check(inventory.items.every(card => card.id === dragon.id || !card.canUse)
         && engine.useItem(treasure.id) === null, 'ordinary items cannot be used');
     check(engine.startNormalSale(dragon.id) && engine.useItem(dragon.id) === null

@@ -75,7 +75,7 @@ export class GameState {
     paydayPending = false;
     paydayDueAtHour: number | null = null;
     /** Set when payday becomes due; cleared once the player dismisses the big payday popup. */
-    paydayAnnouncement: { emoji: string; title: string; flavor: string } | null = null;
+    paydayAnnouncement: { emoji: string; title: string; flavor: string; rewardMessage?: string } | null = null;
 
     gameOver: "bankruptcy" | null = null;
 
@@ -272,7 +272,7 @@ export class GameState {
         return true;
     }
 
-    addItems(itemId: string, count: number): number {
+    addItems(itemId: string, count: number, { allowOverflow = false } = {}): number {
         const def = CONFIG.items.find(i => i.id === itemId);
         if (!def || count <= 0) return count;
         if (def.upgradeId) {
@@ -289,7 +289,7 @@ export class GameState {
             remaining -= add;
             if (remaining <= 0) return 0;
         }
-        while (remaining > 0 && this.usedSlots() < this.storageSlots()) {
+        while (remaining > 0 && (allowOverflow || this.usedSlots() < this.storageSlots())) {
             const add = Math.min(def.maxStackSize, remaining);
             this.stacks.push({ id: this.genId("stack"), itemId, count: add });
             remaining -= add;

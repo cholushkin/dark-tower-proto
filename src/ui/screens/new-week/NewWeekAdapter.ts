@@ -14,6 +14,7 @@ export function buildNewWeekViewModel(engine: GameEngine): NewWeekViewModel | nu
     weekLabel: `Week ${state.week + 1}`,
     weekName: `${announcement.emoji} ${announcement.title}`,
     message: announcement.flavor,
+    rewardMessage: announcement.rewardMessage,
     recoveryMessage: 'Village defenders have recovered and rewards have been replenished. Completed missions stay checked. Raids in progress and unclaimed reports are still reserved.',
     paydayTitle: 'Payday has arrived',
     paydayMessage: `Pay your minions' salaries within ${fmtHours(dueIn)} or face bankruptcy.`,
@@ -24,13 +25,12 @@ export function buildNewWeekViewModel(engine: GameEngine): NewWeekViewModel | nu
 }
 
 export interface NewWeekNav {
-  /** Dismisses the announcement for this week (UI-only — the engine has no field to clear this,
-   * so the host tracks "already seen" locally rather than mutating engine state from the UI). */
   dismiss(): void;
   openPayroll(): void;
 }
 
 export function handleNewWeekAction(engine: GameEngine, action: NewWeekAction, nav: NewWeekNav): void {
+  engine.dismissNewWeekAnnouncement();
   switch (action.type) {
     case 'continueRequested':
       engine.setPaused(false);

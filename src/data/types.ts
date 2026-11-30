@@ -167,6 +167,15 @@ export interface StartingItemDef {
     count: number;
 }
 
+export interface WeekDef {
+    emoji: string;
+    title: string;
+    flavor: string;
+    /** One-based calendar week. Unscheduled entries can be drawn at other paydays. */
+    weekNumber?: number;
+    reward?: { itemId: string; count: number; message: string };
+}
+
 export interface Constants {
     dayLengthRealSeconds: number;
     weekDays: number;

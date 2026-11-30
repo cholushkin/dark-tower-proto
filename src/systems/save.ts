@@ -320,7 +320,8 @@ export function deserializeGame(json: string): GameState | null {
                 if (key === 'gameOver' && value !== null && value !== 'bankruptcy') return null;
                 if ((key === 'paydayDueAtHour' || key === 'worldCompletedAtHour') && value !== null && !nonnegative(value)) return null;
                 if (key === 'paydayAnnouncement' && value !== null && (!record(value)
-                    || !['emoji', 'title', 'flavor'].every(field => typeof value[field] === 'string'))) return null;
+                    || !['emoji', 'title', 'flavor'].every(field => typeof value[field] === 'string')
+                    || (value.rewardMessage !== undefined && typeof value.rewardMessage !== 'string'))) return null;
                 if (key === 'interrogationResult' && value !== null && (!record(value)
                     || typeof value.title !== 'string' || typeof value.message !== 'string'
                     || typeof value.pausedBeforeClaim !== 'boolean'

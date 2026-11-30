@@ -1,7 +1,11 @@
 import { CONFIG } from "../data/config";
+import type { WeekDef } from "../data/types";
 import weeksData from "../data/weeks.json";
 import type { GameState } from "../model/GameState";
 import { markWaitingIfIdle } from "./recovery";
+
+const weeks: readonly WeekDef[] = weeksData;
+const randomWeeks = weeks.filter(week => week.weekNumber === undefined);
 
 export function nightfall(state: GameState, now: number): void {
     for (const minion of state.minions) {
@@ -31,10 +35,14 @@ export function checkDepartures(state: GameState, now: number): void {
 export function triggerPaydayDue(state: GameState, now: number): void {
     state.paydayPending = true;
     state.paydayDueAtHour = now + CONFIG.constants.paydayWindowHours;
-    const week = weeksData[Math.floor(state.rng() * weeksData.length)];
-    state.paydayAnnouncement = week;
+    const { emoji, title, flavor, reward } = weeks.find(week => week.weekNumber === state.week + 1)
+        ?? randomWeeks[Math.floor(state.rng() * randomWeeks.length)];
+    const rewardMessage = reward && state.addItems(reward.itemId, reward.count, { allowOverflow: true }) === 0
+        ? reward.message : undefined;
+    state.paydayAnnouncement = { emoji, title, flavor, rewardMessage };
     state.paused = true;
-    state.log(`Payday has arrived. The Dark Lord awaits payment. ${week.emoji} ${week.title} — ${week.flavor}`);
+    state.log(`Payday has arrived. The Dark Lord awaits payment. ${emoji} ${title} — ${flavor}`);
+    if (rewardMessage) state.log(rewardMessage);
 }
 
 export function checkBankruptcy(state: GameState, now: number): void {

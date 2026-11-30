@@ -13,8 +13,9 @@ is a popup, not a Room), and are the plumbing every other system's timing depend
 | `src/systems/lifecycle.ts` | `nightfall`, `checkDepartures`, `triggerPaydayDue`, `checkBankruptcy` — the four day-boundary hooks (see [`../Features/GameClockAndScheduler.md`](../Features/GameClockAndScheduler.md)). |
 | `src/systems/economy.ts` | `canAfford`/`spend`/`creditGold`/`creditCrystals` — shared by every system that spends or earns currency; not payroll-specific. |
 | `src/model/GameState.ts` | `weeklySalary()` (`GameState.ts:239-241`); `gold`, `crystals`, `paydayPending`, `paydayDueAtHour`, `paydayAnnouncement`, `gameOver`. |
-| `src/data/weeks.json` | Random "Week of…" flavor messages shown on the payday announcement. |
+| `src/data/weeks.json` | Scheduled and random weekly events with optional item rewards and announcement copy. |
 | `src/ui/screens/payroll/*` | Payroll popup UI. |
+| `src/ui/screens/new-week/*` | Weekly event and payday announcement UI. |
 
 ## State owned
 

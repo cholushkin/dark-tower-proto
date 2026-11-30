@@ -106,7 +106,6 @@ export class App {
   private interrogationResultView: ReturnType<typeof mountInterrogationResultView> | null = null;
   private itemUseResultOpen = false;
   private pausedBeforeInterrogation = false;
-  private newWeekDismissedForWeek: number | null = null;
   private victoryDismissed = false;
   private lastSavedAt = 0;
   private suppressSaving = false;
@@ -396,8 +395,8 @@ export class App {
     this.showOverlay(host);
     this.newWeekView = mountNewWeekView(host, model, action => {
       handleNewWeekAction(this.engine, action, {
-        dismiss: () => { this.newWeekDismissedForWeek = this.engine.state.week; this.closeNewWeek(); },
-        openPayroll: () => { this.newWeekDismissedForWeek = this.engine.state.week; this.closeNewWeek(); this.openPayroll(); },
+        dismiss: () => this.closeNewWeek(),
+        openPayroll: () => this.openPayroll(),
       });
       this.refresh();
     });
@@ -452,7 +451,7 @@ export class App {
     if (state.gameOver === 'bankruptcy') { this.openGameOver(); return; }
     if (state.interrogationResult) { this.openInterrogationResult(); return; }
     if (!this.victoryDismissed && hasWonGame(this.engine)) { this.openVictory(); return; }
-    if (state.paydayAnnouncement && this.newWeekDismissedForWeek !== state.week) { this.openNewWeek(); return; }
+    if (state.paydayAnnouncement) { this.openNewWeek(); return; }
   }
 
   private roomNavModel() {

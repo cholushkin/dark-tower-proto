@@ -102,12 +102,9 @@ with one implementation-only mechanic discovered during the architecture audit.
 - **Status** Prototype default. Tune the rank definitions, upgrades, and mission rosters after
   playtesting the new combat system.
 
-### Payday popup and weekly flavor
+### Payday popup and weekly events
 
-- **Decision:** a blocking popup explains the stakes and auto-pauses the clock until dismissed,
-  then a random "Week of…" message is drawn from `src/data/weeks.json`.
-- **Status:** prototype default. Design doc §12 explicitly leaves open whether "Week of…" messages
-  have gameplay effects beyond flavor — the prototype gives them none.
+- Weekly events can grant items. See [Payday Start and Weekly Announcement](../DarkTowerGameDesign.md#21-payday-start-and-weekly-announcement) for the current rules.
 
 ### Local save compatibility
 

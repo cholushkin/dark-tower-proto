@@ -78,14 +78,13 @@ export const CONFIG: GameConfig = {
         dungeonCells: 1,
     },
 
-    // Starting stock for testing Storehouse sales and item use before the first raid.
+    // Starting stock for testing Storehouse sales before the first raid.
     startingItems: [
         { itemId: "golden_cup", count: 3 },
         { itemId: "silver_necklace", count: 2 },
         { itemId: "ancient_crown", count: 1 },
         { itemId: "iron_ore", count: 8 },
         { itemId: "cobblestone", count: 12 },
-        { itemId: "dragon", count: 1 },
     ],
 
     constants: {

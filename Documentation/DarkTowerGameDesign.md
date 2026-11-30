@@ -38,7 +38,7 @@ A **Popup** is an overlay for a specific event, action, or report; it is not a s
 
 | Popup | Purpose |
 | --- | --- |
-| **New Week / Payday Announcement** | Interrupt the start of payday, explain the 24-hour payment deadline, and introduce the new week's flavor event |
+| **New Week / Payday Announcement** | Explain the 24-hour payment deadline and announce the weekly event and any reward |
 | **Payroll** | Display current financial and salary statistics, remaining hours until Bankruptcy, and a large **Pay All** button |
 | **Raid Report** | Show a War Room raid's outcome, item quantities, prisoners, and squad statuses; confirm everything with **Claim** |
 | **Victory** | Announce conquest of every mission and the appearance of a portal to another world |
@@ -68,7 +68,9 @@ The Dark Lord remains present at the tower base. Payday and Game Over have promi
 
 Every seven in-game days, payday becomes due and a **24 in-game-hour deadline** begins. The game automatically displays a **blocking New Week / Payday Announcement** popup explaining that all minion salaries must be paid before the deadline. This popup pauses the game clock until dismissed.
 
-When the announcement is dismissed, the game declares a randomly selected **“Week of…”** flavor message from a configured collection (for example, a “Week of Spiders”). The normal clock then continues, including the payday countdown. The random weekly message is flavor; any gameplay effects it might have are not specified here.
+At the start of payday, the game uses the event scheduled for the current calendar week or draws a random event from the unscheduled entries in `weeks.json`. The announcement shows the event's flavor text and any reward message. Each configured gift goes straight to the Storehouse, even if its stacks take the inventory over capacity. Dismissing the announcement resumes the clock and the payday countdown.
+
+**Week of the Dragon** is scheduled for Week 3 and grants one Dragon. The random rotation includes **Week of the King**, which grants an Ancient Crown, as well as the Wizard, Hero, and Gold events, which grant an Enchanted Gem, a Steel Sword, and a Golden Cup respectively.
 
 A visible **Payday** interaction/widget lets the player reopen **Payroll** while payment is outstanding. The payday obligation persists across management activities until the player pays or Bankruptcy occurs.
 
@@ -152,7 +154,6 @@ The **Storehouse** manages physical items, stacks, available capacity, item use,
 
 - Items with an activation effect show **Use** in the Storehouse. A successful use consumes one copy and frees the slot when the stack is empty.
 - **Dragon** chooses a random available village with at least two defenders and leaves its weakest defender alive. A popup names the village. The village's rewards and mission completion follow the normal raid and Claim flow. If there is no eligible village, the player keeps the Dragon.
-- New prototype games start with one Dragon for testing.
 
 **Sales:**
 
@@ -442,5 +443,4 @@ The following decisions remain unresolved. Decisions settled in v0.7 are incorpo
 - **Another world:** Define what entering the base portal does, the structure of later worlds, and whether/how progression and minion/tower state carry across.
 - **Scheduler tie-breaking:** Specify order when payday deadlines, raid completion/Claim, upgrade completion, nightfall, bed eligibility, and minion condition changes coincide. Define the exact nightfall trigger hour.
 - **Recovery edge cases:** Clarify how wait time is preserved/reset across changes of condition, bed eligibility, or already-running recovery; the general idle-only deprivation rule and longest-waiting priorities are fixed.
-- **Payday and week flavor:** Define whether “Week of…” messages have gameplay effects or remain flavor only. The announcement/pause and 24-hour deadline are fixed.
 - **Balance and data:** Finalize numerical costs, starting capacities, XP awards and thresholds, rank stats, garrison composition, raid durations, upgrade bonuses, prisoner distributions, training prices, and the distribution of prisoner upgrade rewards.
