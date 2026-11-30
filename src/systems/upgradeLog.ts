@@ -24,6 +24,7 @@ function describeEffect(effect: UpgradeEffect | IncrementalUpgradeDef["effect"])
         case "treatmentEfficiency": return `${shorterBy(effect.multiplier)} treatment time`;
         case "trainingStation": return "+1 training station";
         case "trainingUnlock": return `unlocks Rank ${effect.fromRank} → ${effect.fromRank + 1} training`;
+        case "instantKill": return `${Math.round(effect.chance * 10000) / 100}% instant-kill chance per minion attack`;
         case "laboratoryTier": return `unlocks Tier ${effect.tier} Laboratory upgrades`;
         case "minionStat": return `${effect.value >= 0 ? "+" : ""}${effect.value} ${effect.stat} for all`;
         case "dungeonCell": return "+1 Dungeon cell";

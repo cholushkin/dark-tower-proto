@@ -1,5 +1,8 @@
 import type { UpgradeDef, IncrementalUpgradeDef } from "./types";
 
+const jiuJitsuEffect = { type: "instantKill", chance: 0.15 } as const;
+const jiuJitsuChanceLabel = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 }).format(jiuJitsuEffect.chance);
+
 export const UPGRADES: UpgradeDef[] = [
     // Storehouse
     { id: "sh_storage_1", room: "storehouse", name: "Storage Shelves I", cardText: "+2 storage slots", description: "Add 2 storage slots.", costGold: 100, durationHours: 1, requirements: { type: "all", requirements: [] }, effect: { type: "storageSlots", amount: 2 }, towerXp: 5 },
@@ -17,6 +20,13 @@ export const UPGRADES: UpgradeDef[] = [
     { id: "th_unlock_2_3", room: "trainingHall", name: "Advanced Training: Grunt→Raider", cardText: "Grunt -> Raider training course", description: "Unlocks training Rank 2 to Rank 3.", costGold: 200, durationHours: 4, requirements: { type: "all", requirements: [{ type: "upgradeCompleted", upgradeId: "th_unlock_1_2" }] }, effect: { type: "trainingUnlock", fromRank: 2 }, towerXp: 9 },
     { id: "th_unlock_3_4", room: "trainingHall", name: "Advanced Training: Raider→Veteran", cardText: "Raider -> Veteran training course", description: "Unlocks training Rank 3 to Rank 4.", costGold: 450, durationHours: 7, requirements: { type: "all", requirements: [{ type: "upgradeCompleted", upgradeId: "th_unlock_2_3" }] }, effect: { type: "trainingUnlock", fromRank: 3 }, towerXp: 12 },
     { id: "th_unlock_4_5", room: "trainingHall", name: "Advanced Training: Veteran→Captain", cardText: "Veteran -> Captain training course", description: "Unlocks training Rank 4 to Rank 5.", costGold: 900, durationHours: 12, requirements: { type: "all", requirements: [{ type: "upgradeCompleted", upgradeId: "th_unlock_3_4" }] }, effect: { type: "trainingUnlock", fromRank: 4 }, towerXp: 16 },
+    {
+        id: "th_jiu_jitsu", room: "trainingHall", name: "Jiu-Jitsu",
+        cardText: `${jiuJitsuChanceLabel} instant-kill chance`,
+        description: `Each minion attack has a ${jiuJitsuChanceLabel} chance to kill its target instantly.`,
+        costGold: 300, durationHours: 6, requirements: { type: "all", requirements: [] },
+        effect: jiuJitsuEffect, towerXp: 10,
+    },
 
     // Laboratory
     { id: "lab_tier_1", room: "laboratory", name: "Laboratory Tier Unlock I", cardText: "Unlock Laboratory Tier 2", description: "Unlocks Tier 2 laboratory upgrades.", costGold: 200, durationHours: 5, requirements: { type: "all", requirements: [] }, effect: { type: "laboratoryTier", tier: 2 }, towerXp: 10 },

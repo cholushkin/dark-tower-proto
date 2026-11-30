@@ -67,14 +67,17 @@ export function recoverVillages(state: GameState): void {
     }
 }
 
+export function unlockTier(state: GameState, tier: number): void {
+    if (state.unlockedTiers.has(tier)) return;
+    state.unlockedTiers.add(tier);
+    state.log(`World Tier ${tier} unlocked!`);
+}
+
 export function updateMissionProgression(state: GameState, now: number): void {
     const missions = state.activeMissions();
     const tiers = [...new Set(missions.map(mission => mission.tier))].sort((a, b) => a - b);
     for (const tier of tiers) {
-        if (!state.unlockedTiers.has(tier)) {
-            state.unlockedTiers.add(tier);
-            state.log(`World Tier ${tier} unlocked!`);
-        }
+        unlockTier(state, tier);
         if (missions.some(mission => mission.tier === tier && !state.everClaimedMissions.has(mission.id))) break;
     }
     if (state.hasCompletedWorld()) state.worldCompletedAtHour ??= now;
@@ -132,16 +135,17 @@ export function launchRaid(state: GameState, missionId: string, squad: string[],
 
 export function resolveRaid(state: GameState, process: RaidProcess): RaidReportDraft {
     ensureRaidSnapshot(state, process);
+    const instantKillChance = state.minionInstantKillChance();
     const attackers = process.squad.map(id => {
         const { rank } = state.findMinion(id)!;
-        return { id, rank, health: CONFIG.ranks[rank - 1].health, attack: state.effectiveAttack(rank), defense: state.effectiveDefense(rank) };
+        return { id, rank, health: CONFIG.ranks[rank - 1].health, attack: state.effectiveAttack(rank), defense: state.effectiveDefense(rank), instantKillChance };
     });
     const defenders = process.defenderRanks!.map((rank, index) => {
         const { health, attack, defense } = CONFIG.ranks[rank - 1];
         return { id: `defender_${index + 1}`, rank, health, attack, defense };
     });
     const battleLabel = `Battle at ${missionDef(process.missionId).name}`;
-    const describeSquad = (units: typeof attackers) => units.map(unit => `${unit.id} (R${unit.rank})`).join(", ") || "none";
+    const describeSquad = (units: typeof defenders) => units.map(unit => `${unit.id} (R${unit.rank})`).join(", ") || "none";
     state.log(`${battleLabel} | Attackers: ${describeSquad(attackers)} | Defenders: ${describeSquad(defenders)}`);
     const survivors = simulateBattle(attackers, defenders, state.rng, message => state.log(`${battleLabel} | ${message}`));
     const success = survivors.defenders.length === 0;

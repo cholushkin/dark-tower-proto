@@ -42,6 +42,7 @@ export const CONFIG: GameConfig = {
         { tier: 1, name: "Outer Villages" },
         { tier: 2, name: "Borderlands" },
         { tier: 3, name: "The Shattered Reaches" },
+        { tier: 4, name: "The Crownlands" },
     ],
 
     worlds: WORLDS,

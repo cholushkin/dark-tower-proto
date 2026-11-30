@@ -8,8 +8,9 @@ import { cancelNormalSale, completeSale, startNormalSale as sysStartNormalSale, 
 import { completeUpgrade, purchaseUpgrade as sysPurchaseUpgrade } from "../systems/upgrades";
 import { completeIncrementalUpgrade, purchaseIncremental as sysPurchaseIncremental } from "../systems/incrementalUpgrades";
 import { completeDungeonProcess, assignCells, claimInterrogation as sysClaimInterrogation } from "../systems/dungeon";
-import { launchRaid as sysLaunchRaid, resolveRaid, missionDef, recoverVillages, ensureRaidSnapshot } from "../systems/world";
+import { launchRaid as sysLaunchRaid, resolveRaid, missionDef, recoverVillages, ensureRaidSnapshot, unlockTier } from "../systems/world";
 import { claimReport as sysClaimReport } from "../systems/raidReport";
+import { creditGold } from "../systems/economy";
 import { payAll as sysPayAll } from "../systems/payroll";
 import { nightfall, checkDepartures, triggerPaydayDue, checkBankruptcy } from "../systems/lifecycle";
 
@@ -124,6 +125,27 @@ export class GameEngine {
         this.state.processes = this.state.processes.filter(p => p.id !== processId);
         this.runAutoAssignment(this.state.hours);
         checkBankruptcy(this.state, this.state.hours);
+    }
+
+    get nextDebugTier(): number | undefined {
+        const missions = this.state.activeMissions();
+        return CONFIG.worldTiers.find(({ tier }) => tier <= 4 && !this.state.unlockedTiers.has(tier)
+            && missions.some(mission => mission.tier === tier))?.tier;
+    }
+
+    debugUnlockNextTier(): void {
+        const tier = this.nextDebugTier;
+        if (tier !== undefined) unlockTier(this.state, tier);
+    }
+
+    debugGiveAllUpgrades(): void {
+        for (const upgrade of [...CONFIG.upgrades, ...CONFIG.incrementalUpgrades]) {
+            this.acquireUpgrade(upgrade.id);
+        }
+    }
+
+    debugAddGold(): void {
+        creditGold(this.state, 1_000);
     }
 
     // ---- Action API (thin pass-throughs the UI calls directly) ----

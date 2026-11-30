@@ -74,13 +74,13 @@ export function mountTimeWidget(host: HTMLElement, initial: Readonly<TimeWidgetV
         </div>
         <div class="tw-controls" aria-label="Clock playback controls">
           ${makeSpeedButtons()}
-          <button class="tw-play" type="button" data-action="togglePause" aria-label="Resume time">${playIcon}</button>
+          <button class="tw-play" type="button" data-action="togglePause" aria-label="Resume time" aria-keyshortcuts="Space">${playIcon}</button>
         </div>
       </div>
       <div class="tw-collapsed" hidden>
         <button class="tw-unfold" type="button" data-action="toggleExpanded" aria-label="Expand time widget" aria-expanded="false">${foldIcon}</button>
         <span class="tw-small-time" data-role="time">13:00</span>
-        <button class="tw-play" type="button" data-action="togglePause" aria-label="Resume time">${playIcon}</button>
+        <button class="tw-play" type="button" data-action="togglePause" aria-label="Resume time" aria-keyshortcuts="Space">${playIcon}</button>
         <button class="tw-current-speed" type="button" data-action="cycleSpeed" title="Cycle through speeds" aria-label="Cycle time speed">2x</button>
         <span class="tw-small-day">Day <strong data-role="day">6</strong></span>
       </div>
@@ -124,7 +124,7 @@ export function mountTimeWidget(host: HTMLElement, initial: Readonly<TimeWidgetV
         button.innerHTML = paused ? playIcon : pauseIcon;
         button.setAttribute('aria-label', paused ? 'Resume time' : 'Pause time');
         button.setAttribute('aria-pressed', String(paused));
-        button.title = paused ? 'Resume' : 'Pause';
+        button.title = paused ? 'Resume (Space)' : 'Pause (Space)';
       });
     }
     const speedButton = element.querySelector<HTMLButtonElement>('.tw-current-speed')!;

@@ -2,9 +2,8 @@ import type { DebugPanelActionHandler, DebugPanelHandle, DebugPanelViewModel } f
 import './DebugPanel.css';
 
 /**
- * Dev-only overlay: start a new game, force-complete processes, and copy the raw game state, so a
- * playtester isn't stuck waiting on real-time timers (1 real minute = 1 in-game day). Pause and
- * speed live on the TimeWidget; this panel keeps the other playtesting controls.
+ * Playtesting controls for inspecting a game, skipping waits, and setting up scenarios.
+ * Pause and speed live on the TimeWidget.
  */
 export function mountDebugPanel(host: HTMLElement, initial: Readonly<DebugPanelViewModel>, onAction: DebugPanelActionHandler = () => {}): DebugPanelHandle {
   const abort = new AbortController();
@@ -16,6 +15,11 @@ export function mountDebugPanel(host: HTMLElement, initial: Readonly<DebugPanelV
           <button type="button" data-action="copyState">📋 Copy state</button>
           <button type="button" data-action="newGame" title="Clear saved progress and start a new game">New Game</button>
         </div>
+        <div class="dt-debug__actions">
+          <button type="button" data-action="unlockNextTier">Unlock next tier</button>
+          <button type="button" data-action="giveAllUpgrades" title="Make all upgrades available for construction">Give all upgrades</button>
+          <button type="button" data-action="addGold">+1,000 gold</button>
+        </div>
         <label class="dt-debug__option"><input type="checkbox" data-role="map-coordinates" /> Render percent on the map</label>
         <div class="dt-debug__processes"></div>
       </div>
@@ -23,6 +27,7 @@ export function mountDebugPanel(host: HTMLElement, initial: Readonly<DebugPanelV
   const toggle = host.querySelector<HTMLButtonElement>('.dt-debug__toggle')!;
   const panel = host.querySelector<HTMLElement>('.dt-debug__panel')!;
   const processesHost = host.querySelector<HTMLElement>('.dt-debug__processes')!;
+  const unlockNextTier = host.querySelector<HTMLButtonElement>('[data-action="unlockNextTier"]')!;
   const mapCoordinates = host.querySelector<HTMLInputElement>('[data-role="map-coordinates"]')!;
   mapCoordinates.addEventListener('change', () => onAction({ type: 'setMapCoordinates', enabled: mapCoordinates.checked }), { signal: abort.signal });
 
@@ -33,8 +38,13 @@ export function mountDebugPanel(host: HTMLElement, initial: Readonly<DebugPanelV
 
   host.querySelector('[data-action="copyState"]')!.addEventListener('click', () => onAction({ type: 'copyState' }), { signal: abort.signal });
   host.querySelector('[data-action="newGame"]')!.addEventListener('click', () => onAction({ type: 'newGame' }), { signal: abort.signal });
+  unlockNextTier.addEventListener('click', () => onAction({ type: 'unlockNextTier' }), { signal: abort.signal });
+  host.querySelector('[data-action="giveAllUpgrades"]')!.addEventListener('click', () => onAction({ type: 'giveAllUpgrades' }), { signal: abort.signal });
+  host.querySelector('[data-action="addGold"]')!.addEventListener('click', () => onAction({ type: 'addGold' }), { signal: abort.signal });
 
   function setModel(model: Readonly<DebugPanelViewModel>): void {
+    unlockNextTier.disabled = model.nextLockedTier === undefined;
+    unlockNextTier.textContent = model.nextLockedTier === undefined ? 'All tiers unlocked' : `Unlock Tier ${model.nextLockedTier}`;
     mapCoordinates.checked = model.showMapCoordinates;
     processesHost.replaceChildren(...model.processes.map(row => {
       const line = document.createElement('div');

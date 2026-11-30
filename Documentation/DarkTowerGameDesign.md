@@ -205,6 +205,7 @@ Training Hall increases Rank through **manual assignments**.
 
 - **Extra Training Station:** each completed upgrade adds one station.
 - **Advanced Training:** sequentially unlocks Rank transitions: 1→2, then 2→3, then 3→4, then 4→5.
+- **Jiu-Jitsu:** once completed, gives each minion attack a configurable chance to kill its target instantly. Discover it by interrogating a prisoner from Thornwall Garrison in Tier 2.
 - There is **no Training Speed upgrade**.
 
 ### 4.5 Laboratory
@@ -239,7 +240,8 @@ Each mission defines a `prisoners` list. Each entry specifies a fixed **Rank** a
 
 - Claim rechecks ownership. If the selected upgrade was acquired while the result was waiting, try the prisoner's unrevealed secret, then the stored fallback. If a selected secret was already revealed, use the stored fallback. Claim and reload preserve all rolls made at completion.
 - Waiting, processing, and finished-unclaimed prisoners all occupy cells. Highest Rank is admitted first when a raid report is claimed; overflow is lost.
-- In Tier 1, Millbrook guarantees a prisoner with Rookie→Grunt training and Fallow Creek guarantees one with Add Bed. Stonebridge's prisoner can reveal Improved Weapons or Improved Armor. Oakhollow's prisoner can reveal Add cell or Torture Efficiency I. In Tier 2, Ravenswood's prisoner can reveal Thornwall, and Thornwall guarantees a prisoner with Grunt→Raider training.
+- In Tier 1, Millbrook guarantees a prisoner with Rookie→Grunt training and Fallow Creek guarantees one with Add Bed. Stonebridge's prisoner can reveal Improved Weapons or Improved Armor. Oakhollow's prisoner can reveal Add cell, Torture Efficiency I, or Storage Shelves I. In Tier 2, Ravenswood has separate prisoners for upgrades and the Thornwall secret, and Thornwall guarantees a prisoner with Grunt→Raider training.
+- Every current upgrade, including repeatable upgrades, is available in the first two tiers of World 1A. Alternate missions carry the same upgrade pool as the active mission in their group.
 
 **Dungeon upgrades:** The repeatable Add cell upgrade adds one cell per completed purchase. Torture Efficiency reduces processing duration. Recruitment Efficiency upgrades have been removed because recruitment/death now uses the fixed 50/50 split.
 
@@ -298,7 +300,7 @@ Opening a mission on the War Room map displays its details, intelligence, durati
 Each unit starts at its rank's full `Health`. Both sides use their rank's configured `Attack` and `Defense`. The attackers also receive their completed Laboratory bonuses when the battle begins.
 
 1. Every unit alive at the start of the turn independently picks a random living opponent. Multiple units can pick the same target.
-2. Each hit deals `max(1, attacker.Attack - target.Defense)` damage.
+2. Each hit deals `max(1, attacker.Attack - target.Defense)` damage. A successful Jiu-Jitsu roll instead deals damage equal to the target's remaining Health.
 3. Sum each unit's incoming damage and subtract it from that unit's `Health` simultaneously.
 4. Eliminate units at `Health <= 0`. They still attack on the turn they are defeated and take no part in subsequent turns.
 

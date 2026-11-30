@@ -124,8 +124,8 @@ export class App {
     this.timeWidget = mountTimeWidget(timeHost, this.timeWidgetModel(), action => {
       switch (action.type) {
         case 'togglePause':
-          if (!this.hasOpenOverlay()) this.engine.setPaused(!this.engine.state.paused);
-          break;
+          this.toggleTimePlayback();
+          return;
         case 'setSpeed': this.engine.setSpeed(action.speed); break;
         case 'cycleSpeed': this.engine.setSpeed(this.nextSpeed()); break;
         case 'toggleExpanded': this.timeExpanded = !this.timeExpanded; break;
@@ -147,16 +147,32 @@ export class App {
     const debugHost = document.createElement('div');
     debugHost.style.width = '100%';
     this.shell.slots.leftColumn.append(debugHost);
-    this.debugPanel = mountDebugPanel(debugHost, { processes: [], showMapCoordinates: this.warRoomUi.showMapCoordinates }, action => {
+    this.debugPanel = mountDebugPanel(debugHost, {
+      processes: [],
+      showMapCoordinates: this.warRoomUi.showMapCoordinates,
+      nextLockedTier: this.engine.nextDebugTier,
+    }, action => {
       if (action.type === 'newGame') { this.startNewGame(); return; }
       if (action.type === 'forceComplete') this.engine.forceCompleteProcess(action.processId);
       else if (action.type === 'copyState') navigator.clipboard.writeText(this.gameStateToJson());
       else if (action.type === 'setMapCoordinates') this.warRoomUi.showMapCoordinates = action.enabled;
+      else if (action.type === 'unlockNextTier') this.engine.debugUnlockNextTier();
+      else if (action.type === 'giveAllUpgrades') this.engine.debugGiveAllUpgrades();
+      else if (action.type === 'addGold') this.engine.debugAddGold();
       this.refresh();
     });
 
     this.refresh();
 
+    window.addEventListener('keydown', event => {
+      if (event.key !== ' ' || event.defaultPrevented || event.isComposing
+        || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.isContentEditable) return;
+      if (target instanceof Element && target.closest('button, input, select, textarea, a[href], summary, [role="button"], [role="option"], [role="dialog"]')) return;
+      event.preventDefault();
+      if (!event.repeat) this.toggleTimePlayback();
+    });
     window.addEventListener('pagehide', () => this.persist());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.persist();
@@ -181,6 +197,13 @@ export class App {
   private timeExpanded = true;
   private speedIndex = 1;
   private readonly speeds = [0.5, 1, 2, 5, 10];
+
+  private toggleTimePlayback(): void {
+    if (this.hasOpenOverlay()) return;
+    this.engine.setPaused(!this.engine.state.paused);
+    this.refresh();
+  }
+
   private nextSpeed(): number {
     this.speedIndex = (this.speedIndex + 1) % this.speeds.length;
     return this.speeds[this.speedIndex];
@@ -450,6 +473,7 @@ export class App {
     this.payrollButton.setModel({ visible: state.paydayPending && !this.payrollView });
     this.debugPanel.setModel({
       showMapCoordinates: this.warRoomUi.showMapCoordinates,
+      nextLockedTier: this.engine.nextDebugTier,
       processes: state.processes.map(p => ({
         id: p.id,
         label: `${p.type} — ${Math.max(0, p.endHour - state.hours).toFixed(1)}h left`,

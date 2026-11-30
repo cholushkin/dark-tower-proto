@@ -40,6 +40,7 @@ export type UpgradeEffect =
     | { type: "treatmentBed" }
     | { type: "treatmentEfficiency"; multiplier: number }
     | { type: "trainingUnlock"; fromRank: number }
+    | { type: "instantKill"; chance: number }
     | { type: "laboratoryTier"; tier: number }
     | { type: "minionStat"; stat: "attack" | "defense"; value: number }
     | { type: "tortureEfficiency"; multiplier: number }

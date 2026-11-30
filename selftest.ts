@@ -721,6 +721,46 @@ console.log("\n[18] Configured rank stats and minion upgrade modifiers");
     check(CONFIG.missions.every(m => m.description.trim().length > 0), 'every mission has a location description in data');
 }
 
+console.log("\n[18a] Jiu-Jitsu discovery and independent attack rolls");
+{
+    const engine = new GameEngine(new GameState(() => 0.99));
+    const state = engine.state;
+    const upgradeId = 'th_jiu_jitsu';
+    const discoveryMission = 't2_thornwall';
+    const [scout, first, second] = state.minions;
+    state.unlockedTiers.add(2);
+    state.villageState(discoveryMission).activeDefenderRanks = [];
+    check(engine.launchRaid(discoveryMission, [scout.id]), 'Thornwall Garrison raid launches in Tier 2');
+    engine.forceCompleteProcess(findProcess(engine, 'raid').id);
+    check(engine.claimReport(discoveryMission) && state.prisoners.length === 1, 'claiming Thornwall rewards brings its prisoner to the Dungeon');
+    const prisoner = state.prisoners[0];
+    engine.forceCompleteProcess(findProcess(engine, 'dungeon').id);
+    check(engine.claimInterrogation(prisoner.id) && state.acquiredUpgrades.has(upgradeId), 'interrogating the Thornwall prisoner can discover Jiu-Jitsu');
+    engine.dismissInterrogationResult();
+
+    state.gold = 1000;
+    const trainingUi = createTrainingHallUiState();
+    const card = buildTrainingHallViewModel(engine, trainingUi).upgrades.find(upgrade => upgrade.id === upgradeId);
+    check(card?.title === 'Jiu-Jitsu' && card.canUpgrade && card.description.includes('50%'), 'Training Hall shows the configured chance once Jiu-Jitsu is discovered');
+    handleTrainingHallAction(engine, trainingUi, { type: 'upgradeRequested', upgradeId });
+    check(state.minionInstantKillChance() === 0, 'Jiu-Jitsu is inactive during construction');
+    engine.forceCompleteProcess(findProcess(engine, 'upgrade').id);
+
+    const battleMission = 't1_millbrook';
+    state.villageState(battleMission).activeDefenderRanks = [5, 5];
+    const rolls = [0, 0.49, 0.99, 0.5, 0, 0];
+    state.rng = () => rolls.shift() ?? 0;
+    check(engine.launchRaid(battleMission, [first.id, second.id]), 'minions raid after completing Jiu-Jitsu');
+    engine.forceCompleteProcess(findProcess(engine, 'raid').id);
+    const battle = state.pendingReports.get(battleMission)!.battleReplay!;
+    const [initial, next] = battle.rounds;
+    const defenderHealth = CONFIG.ranks[4].health;
+    check(initial.hits.map(hit => hit.damage).join(',') === `${defenderHealth},1,18,18`,
+        'a roll below 50% defeats one defender while a roll at 50% and both defender attacks deal normal damage');
+    check(next.hits[0].attackerId === second.id && next.hits[0].damage === defenderHealth - 1,
+        'the surviving minion rolls again and defeats its target using its remaining health');
+}
+
 console.log("\n[19] Room slot presentation and roster training");
 {
     const engine = new GameEngine();

@@ -6,12 +6,16 @@ export interface BattleUnit {
     health: number;
     attack: number;
     defense: number;
+    instantKillChance?: number;
 }
 
 function selectHits(units: readonly BattleUnit[], targets: readonly BattleUnit[], rng: () => number) {
     return units.map(attacker => {
         const target = targets[Math.min(targets.length - 1, Math.floor(rng() * targets.length))];
-        return { attacker, target, damage: Math.max(1, attacker.attack - target.defense) };
+        const chance = attacker.instantKillChance ?? 0;
+        const instantKill = chance > 0 && rng() < chance;
+        const damage = instantKill ? target.health : Math.max(1, attacker.attack - target.defense);
+        return { attacker, target, damage, instantKill };
     });
 }
 
@@ -46,7 +50,8 @@ export function simulateBattle(
 
         const recordedHits = hits.map(({ attacker, target, damage }) => ({ attackerId: attacker.id, targetId: target.id, damage }));
         rounds.push({ hits: recordedHits, endHealth });
-        const hitLog = recordedHits.map(({ attackerId, targetId, damage }) => `${attackerId} → ${targetId} for ${damage}`);
+        const hitLog = hits.map(({ attacker, target, damage, instantKill }) =>
+            `${attacker.id} → ${target.id} for ${damage}${instantKill ? " (Jiu-Jitsu)" : ""}`);
         logTurn(`Turn ${rounds.length} | Hits: ${hitLog.join(", ")} | ${healthChanges.join(", ")}`);
     }
     return { attackers, defenders, replay };

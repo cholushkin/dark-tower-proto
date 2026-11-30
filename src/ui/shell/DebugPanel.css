@@ -29,6 +29,7 @@
   padding: 6px 10px;
   font-size: 12px;
 }
+.dt-debug__actions button:disabled { opacity: 0.55; cursor: default; }
 .dt-debug__row {
   display: flex;
   align-items: center;
