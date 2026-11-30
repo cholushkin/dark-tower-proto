@@ -1,4 +1,4 @@
-import type { BattleReplay, BattleReplayRound, BattleReplayUnit } from "../model/types";
+import type { BattleReplay, BattleReplayHit, BattleReplayRound, BattleReplayUnit } from "../model/types";
 
 export interface BattleUnit {
     id: string;
@@ -48,10 +48,13 @@ export function simulateBattle(
         attackers = attackers.map(applyDamage).filter(unit => unit.health > 0);
         defenders = defenders.map(applyDamage).filter(unit => unit.health > 0);
 
-        const recordedHits = hits.map(({ attacker, target, damage }) => ({ attackerId: attacker.id, targetId: target.id, damage }));
+        const recordedHits = hits.map(({ attacker, target, damage, instantKill }): BattleReplayHit => {
+            const hit = { attackerId: attacker.id, targetId: target.id, damage };
+            return instantKill ? { ...hit, instantKill } : hit;
+        });
         rounds.push({ hits: recordedHits, endHealth });
-        const hitLog = hits.map(({ attacker, target, damage, instantKill }) =>
-            `${attacker.id} → ${target.id} for ${damage}${instantKill ? " (Jiu-Jitsu)" : ""}`);
+        const hitLog = recordedHits.map(({ attackerId, targetId, damage, instantKill }) =>
+            `${attackerId} → ${targetId} for ${damage}${instantKill ? " (Jiu-Jitsu)" : ""}`);
         logTurn(`Turn ${rounds.length} | Hits: ${hitLog.join(", ")} | ${healthChanges.join(", ")}`);
     }
     return { attackers, defenders, replay };

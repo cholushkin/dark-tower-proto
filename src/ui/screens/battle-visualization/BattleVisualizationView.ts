@@ -155,16 +155,17 @@ export function mountBattleVisualizationView(
         if (signal.aborted) return;
 
         target.setHealth(hit.healthRatio);
-        const damage = element('span', 'dt-battle__damage', `−${hit.damage}`);
-        Object.assign(damage.style, position({ x: target.home.x, y: target.home.y - formation.unitSize * .48 }));
-        battlefield.append(damage);
+        const impactText = element('span', 'dt-battle__damage', hit.instantKill ? 'Jiu-Jitsu Kill' : `−${hit.damage}`);
+        if (hit.instantKill) impactText.classList.add('dt-battle__damage--instant-kill');
+        Object.assign(impactText.style, position({ x: target.home.x, y: target.home.y - formation.unitSize * .48 }));
+        battlefield.append(impactText);
         // The text stays long enough to read before the next recorded attack begins.
-        const float = animate(damage, reduceMotion
+        const float = animate(impactText, reduceMotion
           ? [{ opacity: 1 }, { opacity: 1 }]
           : [{ translate: '0 0', opacity: 1 }, { translate: '0 -12px', opacity: 1, offset: .7 }, { translate: '0 -24px', opacity: 0 }],
-        390, signal);
+        hit.instantKill ? 650 : 390, signal);
         await Promise.all([float, reduceMotion ? undefined : animate(actor.root, [position(impact), position(actor.home)], 185, signal)]);
-        damage.remove();
+        impactText.remove();
         if (signal.aborted) return;
         actor.root.classList.remove('dt-battle__unit--acting');
       }

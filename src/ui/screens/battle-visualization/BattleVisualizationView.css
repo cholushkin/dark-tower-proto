@@ -82,6 +82,15 @@
   pointer-events: none;
 }
 
+.dt-battle__damage--instant-kill {
+  width: max-content;
+  max-width: 5em;
+  color: #ffe2a0;
+  font-size: clamp(12px, 3vw, 18px);
+  line-height: 1.1;
+  text-align: center;
+}
+
 .dt-battle__progress { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; min-height: 37px; }
 .dt-battle__round-label { flex: none; color: var(--dt-muted); font-size: 15px; }
 .dt-battle__rounds {

@@ -465,26 +465,30 @@ console.log("\n[10] Payroll and bankruptcy");
     check(broke.state.gameOver === "bankruptcy", "unpaid payroll at the deadline ends the game in bankruptcy");
 }
 
-// --- 11. Incremental upgrades: infinite bed purchases with a rising cost/duration formula ---
+// --- 11. Incremental upgrades: the Quarters bed price doubles after each build ---
 console.log("\n[11] Incremental upgrades");
 {
     const engine = new GameEngine();
-    const bedsBefore = engine.state.bedCount();
-    const costBefore = nextCost("qt_bed", engine.state.incrementalLevel("qt_bed"));
-    engine.acquireUpgrade("qt_bed");
-    check(engine.buyIncremental("qt_bed"), "can start building a Quarters bed");
-    const process = findProcess(engine, "incrementalUpgrade");
-    engine.forceCompleteProcess(process.id);
-    check(engine.state.bedCount() === bedsBefore + 1, "bed count increases by one after completion");
-    check(engine.state.incrementalLevel("qt_bed") === 1, "incremental level advances to 1");
-    const costAfter = nextCost("qt_bed", engine.state.incrementalLevel("qt_bed"));
-    const step = CONFIG.incrementalUpgrades.find(u => u.id === "qt_bed")!.costStepGold;
-    check(costAfter === costBefore + step, "the next purchase costs exactly one more cost-step");
-    engine.state.gold = costAfter;
-    const bedCard = buildQuartersViewModel(engine).upgrades[0];
-    check(bedCard.title === 'Add bed' && bedCard.cardText === '+1 Bed'
-        && bedCard.canUpgrade && !bedCard.completed && bedCard.buttonLabel.includes(`🪙 ${costAfter}`),
-        "the bed card shows the same effect and the scaled purchase price after a build");
+    const state = engine.state;
+    const bedsBefore = state.bedCount();
+    const upgradeId = "qt_bed";
+    engine.acquireUpgrade(upgradeId);
+    for (const [level, cost] of [100, 200, 400, 800].entries()) {
+        state.gold = cost - 1;
+        check(!engine.buyIncremental(upgradeId) && state.gold === cost - 1, `cannot buy the bed priced at ${cost}g without enough gold`);
+        state.gold = cost;
+        const bedCard = buildQuartersViewModel(engine).upgrades[0];
+        check(bedCard.title === 'Add bed' && bedCard.cardText === '+1 Bed'
+            && bedCard.canUpgrade && !bedCard.completed && bedCard.buttonLabel.includes(`🪙 ${cost} ·`),
+            `the Quarters card quotes ${cost}g for this bed`);
+        check(engine.buyIncremental(upgradeId) && state.gold === 0, `building this bed charges exactly ${cost}g`);
+        engine.forceCompleteProcess(findProcess(engine, "incrementalUpgrade").id);
+        check(state.bedCount() === bedsBefore + level + 1 && state.incrementalLevel(upgradeId) === level + 1,
+            'completion adds one bed and advances the upgrade level');
+    }
+    const restored = deserializeGame(serializeGame(state));
+    check(restored !== null && nextCost(upgradeId, restored.incrementalLevel(upgradeId)) === 1600,
+        'a reloaded game prices the next bed using its saved upgrade level');
 }
 
 {
@@ -726,6 +730,9 @@ console.log("\n[18a] Jiu-Jitsu discovery and independent attack rolls");
     const engine = new GameEngine(new GameState(() => 0.99));
     const state = engine.state;
     const upgradeId = 'th_jiu_jitsu';
+    const effect = CONFIG.upgrades.find(upgrade => upgrade.id === upgradeId)?.effect;
+    if (effect?.type !== 'instantKill') throw new Error('Expected the Jiu-Jitsu effect');
+    const { chance } = effect;
     const discoveryMission = 't2_thornwall';
     const [scout, first, second] = state.minions;
     state.unlockedTiers.add(2);
@@ -741,14 +748,15 @@ console.log("\n[18a] Jiu-Jitsu discovery and independent attack rolls");
     state.gold = 1000;
     const trainingUi = createTrainingHallUiState();
     const card = buildTrainingHallViewModel(engine, trainingUi).upgrades.find(upgrade => upgrade.id === upgradeId);
-    check(card?.title === 'Jiu-Jitsu' && card.canUpgrade && card.description.includes('50%'), 'Training Hall shows the configured chance once Jiu-Jitsu is discovered');
+    const chanceLabel = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 2 }).format(chance);
+    check(card?.title === 'Jiu-Jitsu' && card.canUpgrade && card.description.includes(chanceLabel), 'Training Hall shows the configured chance once Jiu-Jitsu is discovered');
     handleTrainingHallAction(engine, trainingUi, { type: 'upgradeRequested', upgradeId });
     check(state.minionInstantKillChance() === 0, 'Jiu-Jitsu is inactive during construction');
     engine.forceCompleteProcess(findProcess(engine, 'upgrade').id);
 
     const battleMission = 't1_millbrook';
     state.villageState(battleMission).activeDefenderRanks = [5, 5];
-    const rolls = [0, 0.49, 0.99, 0.5, 0, 0];
+    const rolls = [0, chance / 2, 0.99, chance, 0, 0];
     state.rng = () => rolls.shift() ?? 0;
     check(engine.launchRaid(battleMission, [first.id, second.id]), 'minions raid after completing Jiu-Jitsu');
     engine.forceCompleteProcess(findProcess(engine, 'raid').id);
@@ -756,9 +764,20 @@ console.log("\n[18a] Jiu-Jitsu discovery and independent attack rolls");
     const [initial, next] = battle.rounds;
     const defenderHealth = CONFIG.ranks[4].health;
     check(initial.hits.map(hit => hit.damage).join(',') === `${defenderHealth},1,18,18`,
-        'a roll below 50% defeats one defender while a roll at 50% and both defender attacks deal normal damage');
+        'a roll below the configured chance defeats one defender while a roll at the threshold and both defender attacks deal normal damage');
     check(next.hits[0].attackerId === second.id && next.hits[0].damage === defenderHealth - 1,
         'the surviving minion rolls again and defeats its target using its remaining health');
+    const restored = new GameEngine(deserializeGame(serializeGame(state))!);
+    check(buildRaidReportViewModel(restored, battleMission)?.canViewBattle === true, 'saved Jiu-Jitsu battles remain replayable');
+    handleRaidReportAction(restored, battleMission, { type: 'battleVisualizationRequested' }, {
+        close() { throw new Error('Opening a battle should keep the report open'); },
+        openBattleVisualization(model) {
+            const [round] = [...playbackRounds(model, () => 0.5)];
+            const kills = round.hits.filter(hit => hit.instantKill);
+            check(kills.length === 1 && kills[0].attackerId === first.id && kills[0].healthRatio === 0,
+                'only the Jiu-Jitsu hit keeps its instant-kill marker after saving and during playback');
+        },
+    });
 }
 
 console.log("\n[19] Room slot presentation and roster training");

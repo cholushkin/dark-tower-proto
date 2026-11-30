@@ -158,6 +158,7 @@ export interface BattleReplayHit {
     readonly attackerId: string;
     readonly targetId: string;
     readonly damage: number;
+    readonly instantKill?: true;
 }
 
 export interface BattleReplayRound {

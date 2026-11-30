@@ -13,6 +13,7 @@ function def(upgradeId: string): IncrementalUpgradeDef {
 
 export function nextCost(upgradeId: string, level: number): number {
     const d = def(upgradeId);
+    if (d.costMultiplier !== undefined) return d.baseCostGold * d.costMultiplier ** level;
     return d.baseCostGold + level * d.costStepGold;
 }
 

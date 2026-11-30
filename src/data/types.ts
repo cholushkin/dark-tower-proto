@@ -76,8 +76,8 @@ export interface UpgradeDef {
 
 export type IncrementalUpgradeEffect = { type: "bed" } | { type: "treatmentBed" } | { type: "trainingStation" } | { type: "dungeonCell" };
 
-/** An infinite, repeatable upgrade whose cost/duration climb by a fixed step each purchase. */
-export interface IncrementalUpgradeDef {
+/** An infinite, repeatable upgrade with a price and build time based on its completed level. */
+export type IncrementalUpgradeDef = {
     requirements?: UpgradeRequirement;
     availableAtStart?: boolean;
     id: string;
@@ -86,12 +86,14 @@ export interface IncrementalUpgradeDef {
     cardText: string;
     description: string;
     baseCostGold: number;
-    costStepGold: number;
     baseDurationHours: number;
     durationStepHours: number;
     effect: IncrementalUpgradeEffect;
     towerXp: number;
-}
+} & (
+    | { costStepGold: number; costMultiplier?: never }
+    | { costMultiplier: number; costStepGold?: never }
+);
 
 export interface MissionLootDef {
     itemId: string;

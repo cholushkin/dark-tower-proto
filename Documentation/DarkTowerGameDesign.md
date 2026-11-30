@@ -174,7 +174,7 @@ Quarters supplies beds for automatic recovery from `Tired`.
 - At nightfall, every owned minion becomes `Tired`, and eligible idle minions are automatically assigned beds.
 - **Bed queue:** free beds are assigned to the **longest-waiting idle, eligible** minion first.
 - **Bed deprivation:** a minion who remains **idle and conditioned** without a suitable bed for **more than two in-game days** leaves the tower. The timer runs only while the minion is idle and waiting for the needed bed; time spent in an occupied activity (such as a raid or training) does **not** count. A departure popup reports affected minions.
-- **Extra Bed:** each completed purchase adds exactly one Quarters bed.
+- **Extra Bed:** each completed purchase adds exactly one Quarters bed. The first extra bed costs 100 Gold. Each subsequent bed costs twice as much as the previous one.
 
 ### 4.3 Infirmary
 

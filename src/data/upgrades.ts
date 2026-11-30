@@ -48,7 +48,7 @@ export const UPGRADES: UpgradeDef[] = [
 ];
 
 export const INCREMENTAL_UPGRADES: IncrementalUpgradeDef[] = [
-    { id: "qt_bed", room: "quarters", name: "Add bed", cardText: "+1 Bed", description: "Add one Quarters bed. Cost and build time rise with each bed added.", baseCostGold: 100, costStepGold: 20, baseDurationHours: 1, durationStepHours: 0.5, effect: { type: "bed" }, towerXp: 3 },
+    { id: "qt_bed", room: "quarters", name: "Add bed", cardText: "+1 Bed", description: "Add one Quarters bed. The price doubles and construction takes longer with each purchase.", baseCostGold: 100, costMultiplier: 2, baseDurationHours: 1, durationStepHours: 0.5, effect: { type: "bed" }, towerXp: 3 },
     { id: "inf_bed", room: "infirmary", name: "Add Treatment Bed", cardText: "+1 Treatment Bed", description: "Add one treatment bed. Cost and build time rise with each bed added.", baseCostGold: 120, costStepGold: 25, baseDurationHours: 1, durationStepHours: 0.5, effect: { type: "treatmentBed" }, towerXp: 3 },
     { id: "th_station", room: "trainingHall", name: "Add Training Station", cardText: "+1 Training Station", description: "Add one training station. Cost and build time rise with each station added.", baseCostGold: 50, costStepGold: 40, baseDurationHours: 1, durationStepHours: 0.5, effect: { type: "trainingStation" }, towerXp: 4 },
     { id: "dg_cell", room: "dungeon", name: "Add cell", cardText: "+1 Cell", description: "Add one prisoner cell. Cost and build time rise with each cell added.", baseCostGold: 50, costStepGold: 70, baseDurationHours: 1, durationStepHours: 2, effect: { type: "dungeonCell" }, towerXp: 4 },

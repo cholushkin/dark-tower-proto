@@ -240,7 +240,8 @@ function validBattleReplay(value: unknown): value is BattleReplay {
             if (!record(hit) || typeof hit.attackerId !== 'string' || typeof hit.targetId !== 'string'
                 || !living.has(hit.attackerId) || !living.has(hit.targetId) || actors.has(hit.attackerId)
                 || attackers.has(hit.attackerId) === attackers.has(hit.targetId)
-                || !finite(hit.damage) || hit.damage <= 0) return false;
+                || !finite(hit.damage) || hit.damage <= 0
+                || (hit.instantKill !== undefined && hit.instantKill !== true)) return false;
             actors.add(hit.attackerId);
         }
         const updated = new Set<string>();
