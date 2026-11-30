@@ -156,10 +156,12 @@ export function launchRaid(state: GameState, missionId: string, squad: string[],
 
 export function resolveRaid(state: GameState, process: RaidProcess): RaidReportDraft {
     ensureRaidSnapshot(state, process);
-    const instantKillChance = state.minionInstantKillChance();
     const attackers = process.squad.map(id => {
         const { rank } = state.findMinion(id)!;
-        return { id, rank, health: CONFIG.ranks[rank - 1].health, attack: state.effectiveAttack(rank), defense: state.effectiveDefense(rank), instantKillChance };
+        return {
+            id, rank, health: CONFIG.ranks[rank - 1].health, attack: state.effectiveAttack(rank), defense: state.effectiveDefense(rank),
+            instantKillChance: state.minionInstantKillChance(rank),
+        };
     });
     const defenders = process.defenderRanks!.map((rank, index) => {
         const { health, attack, defense } = CONFIG.ranks[rank - 1];

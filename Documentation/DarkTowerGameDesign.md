@@ -192,7 +192,7 @@ Infirmary automatically treats injured minions.
 - Treatment normally takes **3 in-game days**; its duration is configurable.
 - Tired patients rest during treatment. Rest takes **6 in-game hours**, as in Quarters, and clears `Tired` while treatment continues.
 - Treatment completion clears `Injured`, clears any remaining fatigue, and frees the bed.
-- **Extra Treatment Bed:** each completed purchase adds one bed.
+- **Extra Treatment Bed:** each completed purchase adds one bed. The first extra treatment bed costs 100 Gold. Each subsequent treatment bed costs twice as much as the previous one.
 - **Treatment Efficiency:** sequential upgrades reduce treatment duration for newly started treatment.
 
 The two-day deprivation clock follows the same **idle and conditioned** eligibility principle when an appropriate treatment bed is unavailable. Details of interactions with multiple simultaneous condition changes remain a scheduler implementation decision.
@@ -212,7 +212,7 @@ Training Hall increases Rank through **manual assignments**.
 
 - **Extra Training Station:** each completed upgrade adds one station.
 - **Advanced Training:** sequentially unlocks Rank transitions: 1→2, then 2→3, then 3→4, then 4→5.
-- **Jiu-Jitsu:** once completed, gives each minion attack a configurable chance to kill its target instantly. Discover it by interrogating a prisoner from Thornwall Garrison in Tier 2.
+- **Jiu-Jitsu:** once completed, gives each minion attack a chance to kill its target instantly. Configure a base chance at Rank 1 and an additive bonus for each rank above it. Discover it by interrogating a prisoner from Thornwall Garrison in Tier 2.
 - There is **no Training Speed upgrade**.
 
 ### 4.5 Laboratory

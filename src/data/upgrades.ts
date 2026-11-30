@@ -1,7 +1,8 @@
 import type { UpgradeDef, IncrementalUpgradeDef } from "./types";
 
-const jiuJitsuEffect = { type: "instantKill", chance: 0.15 } as const;
+const jiuJitsuEffect = { type: "instantKill", chance: 0.15, chancePerRank: 0.02 } as const;
 const jiuJitsuChanceLabel = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 }).format(jiuJitsuEffect.chance);
+const jiuJitsuRankBonus = Math.round(jiuJitsuEffect.chancePerRank * 10000) / 100;
 
 export const UPGRADES: UpgradeDef[] = [
     // Storehouse
@@ -22,8 +23,8 @@ export const UPGRADES: UpgradeDef[] = [
     { id: "th_unlock_4_5", room: "trainingHall", name: "Advanced Training: Veteran→Captain", cardText: "Veteran -> Captain training course", description: "Unlocks training Rank 4 to Rank 5.", costGold: 900, durationHours: 12, requirements: { type: "all", requirements: [{ type: "upgradeCompleted", upgradeId: "th_unlock_3_4" }] }, effect: { type: "trainingUnlock", fromRank: 4 }, towerXp: 16 },
     {
         id: "th_jiu_jitsu", room: "trainingHall", name: "Jiu-Jitsu",
-        cardText: `${jiuJitsuChanceLabel} instant-kill chance`,
-        description: `Each minion attack has a ${jiuJitsuChanceLabel} chance to kill its target instantly.`,
+        cardText: `${jiuJitsuChanceLabel} base instant-kill chance`,
+        description: `At Rank 1, each minion attack has a ${jiuJitsuChanceLabel} chance to kill its target instantly. That chance increases by ${jiuJitsuRankBonus} percentage points per rank.`,
         costGold: 300, durationHours: 6, requirements: { type: "all", requirements: [] },
         effect: jiuJitsuEffect, towerXp: 10,
     },
@@ -49,7 +50,7 @@ export const UPGRADES: UpgradeDef[] = [
 
 export const INCREMENTAL_UPGRADES: IncrementalUpgradeDef[] = [
     { id: "qt_bed", room: "quarters", name: "Add bed", cardText: "+1 Bed", description: "Add one Quarters bed. The price doubles and construction takes longer with each purchase.", baseCostGold: 100, costMultiplier: 2, baseDurationHours: 1, durationStepHours: 0.5, effect: { type: "bed" }, towerXp: 3 },
-    { id: "inf_bed", room: "infirmary", name: "Add Treatment Bed", cardText: "+1 Treatment Bed", description: "Add one treatment bed. Cost and build time rise with each bed added.", baseCostGold: 120, costStepGold: 25, baseDurationHours: 1, durationStepHours: 0.5, effect: { type: "treatmentBed" }, towerXp: 3 },
+    { id: "inf_bed", room: "infirmary", name: "Add Treatment Bed", cardText: "+1 Treatment Bed", description: "Add one treatment bed. The price doubles and construction takes longer with each purchase.", baseCostGold: 100, costMultiplier: 2, baseDurationHours: 1, durationStepHours: 0.5, effect: { type: "treatmentBed" }, towerXp: 3 },
     { id: "th_station", room: "trainingHall", name: "Add Training Station", cardText: "+1 Training Station", description: "Add one training station. Cost and build time rise with each station added.", baseCostGold: 50, costStepGold: 40, baseDurationHours: 1, durationStepHours: 0.5, effect: { type: "trainingStation" }, towerXp: 4 },
     { id: "dg_cell", room: "dungeon", name: "Add cell", cardText: "+1 Cell", description: "Add one prisoner cell. Cost and build time rise with each cell added.", baseCostGold: 50, costStepGold: 70, baseDurationHours: 1, durationStepHours: 2, effect: { type: "dungeonCell" }, towerXp: 4 },
 ];

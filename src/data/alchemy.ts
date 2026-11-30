@@ -10,3 +10,11 @@ export const ALCHEMY_REACTIONS: readonly AlchemyReactionDef[] = [
     { inputItemIds: ["golden_cup", "silver_necklace"], outputItemId: "silver_chalice" },
     { inputItemIds: ["ancient_crown", "enchanted_gem"], outputItemId: "jeweled_scepter" },
 ];
+
+//Chicken + Torch = Roast Chicken;  message: instant heal
+//Skull + Candle = Skull Lamp; message: you can sell it to someone excentric
+//Cow + Ladder = Giraffe; message: you can sell it to circus
+//Potato + Crown = Potato King; message: other potatoes in you garden will pay ransom
+//Bucket + Fish = Aquarium
+//Sword + Bread = Sandwich
+//Frog + Crown = Frog King

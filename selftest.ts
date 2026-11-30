@@ -517,25 +517,33 @@ console.log("\n[10a] Weekly rewards");
         'the next random week can show flavor alone and does not grant another Dragon');
 }
 
-// --- 11. Incremental upgrades: the Quarters bed price doubles after each build ---
+// --- 11. Incremental upgrades: Quarters and Infirmary bed prices double after each build ---
 console.log("\n[11] Incremental upgrades");
-{
+for (const { upgradeId, title, cardText, buildRoom, getBedCount } of [
+    {
+        upgradeId: 'qt_bed', title: 'Add bed', cardText: '+1 Bed',
+        buildRoom: buildQuartersViewModel, getBedCount: (state: GameState) => state.bedCount(),
+    },
+    {
+        upgradeId: 'inf_bed', title: 'Add Treatment Bed', cardText: '+1 Treatment Bed',
+        buildRoom: buildInfirmaryViewModel, getBedCount: (state: GameState) => state.treatmentBedCount(),
+    },
+]) {
     const engine = new GameEngine();
     const state = engine.state;
-    const bedsBefore = state.bedCount();
-    const upgradeId = "qt_bed";
+    const bedsBefore = getBedCount(state);
     engine.acquireUpgrade(upgradeId);
     for (const [level, cost] of [100, 200, 400, 800].entries()) {
         state.gold = cost - 1;
         check(!engine.buyIncremental(upgradeId) && state.gold === cost - 1, `cannot buy the bed priced at ${cost}g without enough gold`);
         state.gold = cost;
-        const bedCard = buildQuartersViewModel(engine).upgrades[0];
-        check(bedCard.title === 'Add bed' && bedCard.cardText === '+1 Bed'
+        const bedCard = buildRoom(engine).upgrades.find(card => card.id === upgradeId);
+        check(bedCard?.title === title && bedCard.cardText === cardText
             && bedCard.canUpgrade && !bedCard.completed && bedCard.buttonLabel.includes(`🪙 ${cost} ·`),
-            `the Quarters card quotes ${cost}g for this bed`);
+            `the ${title} card quotes ${cost}g for this bed`);
         check(engine.buyIncremental(upgradeId) && state.gold === 0, `building this bed charges exactly ${cost}g`);
         engine.forceCompleteProcess(findProcess(engine, "incrementalUpgrade").id);
-        check(state.bedCount() === bedsBefore + level + 1 && state.incrementalLevel(upgradeId) === level + 1,
+        check(getBedCount(state) === bedsBefore + level + 1 && state.incrementalLevel(upgradeId) === level + 1,
             'completion adds one bed and advances the upgrade level');
     }
     const restored = deserializeGame(serializeGame(state));
@@ -784,7 +792,7 @@ console.log("\n[18a] Jiu-Jitsu discovery and independent attack rolls");
     const upgradeId = 'th_jiu_jitsu';
     const effect = CONFIG.upgrades.find(upgrade => upgrade.id === upgradeId)?.effect;
     if (effect?.type !== 'instantKill') throw new Error('Expected the Jiu-Jitsu effect');
-    const { chance } = effect;
+    const { chance, chancePerRank } = effect;
     const discoveryMission = 't2_thornwall';
     const [scout, first, second] = state.minions;
     state.unlockedTiers.add(2);
@@ -801,22 +809,28 @@ console.log("\n[18a] Jiu-Jitsu discovery and independent attack rolls");
     const trainingUi = createTrainingHallUiState();
     const card = buildTrainingHallViewModel(engine, trainingUi).upgrades.find(upgrade => upgrade.id === upgradeId);
     const chanceLabel = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 2 }).format(chance);
-    check(card?.title === 'Jiu-Jitsu' && card.canUpgrade && card.description.includes(chanceLabel), 'Training Hall shows the configured chance once Jiu-Jitsu is discovered');
+    check(card?.title === 'Jiu-Jitsu' && card.canUpgrade && card.description.includes(chanceLabel)
+        && card.description.includes(`${Math.round(chancePerRank * 10000) / 100} percentage points per rank`),
+        'Training Hall shows the base chance and rank bonus once Jiu-Jitsu is discovered');
     handleTrainingHallAction(engine, trainingUi, { type: 'upgradeRequested', upgradeId });
-    check(state.minionInstantKillChance() === 0, 'Jiu-Jitsu is inactive during construction');
+    check(state.minionInstantKillChance(5) === 0, 'Jiu-Jitsu is inactive during construction at any rank');
     engine.forceCompleteProcess(findProcess(engine, 'upgrade').id);
+    check(state.minionInstantKillChance(1) === chance && state.minionInstantKillChance(5) === Math.min(1, chance + 4 * chancePerRank),
+        'Jiu-Jitsu adds the configured bonus for each rank above Rank 1');
 
     const battleMission = 't1_millbrook';
     state.villageState(battleMission).activeDefenderRanks = [5, 5];
-    const rolls = [0, chance / 2, 0.99, chance, 0, 0];
+    first.rank = 2;
+    const rollBetweenRanks = chance + chancePerRank / 2;
+    const rolls = [0, rollBetweenRanks, 0.99, rollBetweenRanks, 0, 0];
     state.rng = () => rolls.shift() ?? 0;
     check(engine.launchRaid(battleMission, [first.id, second.id]), 'minions raid after completing Jiu-Jitsu');
     engine.forceCompleteProcess(findProcess(engine, 'raid').id);
     const battle = state.pendingReports.get(battleMission)!.battleReplay!;
     const [initial, next] = battle.rounds;
     const defenderHealth = CONFIG.ranks[4].health;
-    check(initial.hits.map(hit => hit.damage).join(',') === `${defenderHealth},1,18,18`,
-        'a roll below the configured chance defeats one defender while a roll at the threshold and both defender attacks deal normal damage');
+    check(initial.hits.map(hit => hit.damage).join(',') === `${defenderHealth},1,16,16`,
+        'the same roll triggers Jiu-Jitsu at Rank 2 and deals normal damage at Rank 1');
     check(next.hits[0].attackerId === second.id && next.hits[0].damage === defenderHealth - 1,
         'the surviving minion rolls again and defeats its target using its remaining health');
     const restored = new GameEngine(deserializeGame(serializeGame(state))!);

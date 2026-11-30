@@ -233,8 +233,10 @@ export class GameState {
         return this.effectiveStat(rank, "defense");
     }
 
-    minionInstantKillChance(): number {
-        return this.sumEffect(effect => effect.type === "instantKill" ? effect.chance : null);
+    minionInstantKillChance(rank: number): number {
+        const chance = this.sumEffect(effect =>
+            effect.type === "instantKill" ? effect.chance + (rank - 1) * effect.chancePerRank : null);
+        return Math.min(1, chance);
     }
 
     private effectiveStat(rank: number, stat: "attack" | "defense"): number {
