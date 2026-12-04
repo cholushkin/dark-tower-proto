@@ -1,3 +1,4 @@
+import { CONFIG } from '../data/config';
 import { GameEngine } from '../engine/GameEngine';
 import type { GameState } from '../model/GameState';
 import { clearSavedGame, saveGame, serializeGame } from '../systems/save';
@@ -9,7 +10,6 @@ import type { AppShellHandle } from './shell/AppShell.types';
 import { mountWheelWidget } from './shell/WheelWidget';
 import type { WheelWidgetHandle } from './shell/WheelWidget.types';
 import { buildWheelWidgetModel, createWheelWidgetUiState } from './shell/WheelWidgetAdapter';
-import { clocksUntil } from '../systems/clock';
 import { mountRoomNav } from './shell/RoomNav';
 import type { RoomNavHandle } from './shell/RoomNav.types';
 import { mountPayrollButton } from './shell/PayrollButton';
@@ -56,6 +56,7 @@ import { buildGameOverViewModel, handleGameOverAction } from './screens/game-ove
 import { mountVictoryView } from './screens/victory/VictoryView';
 import type { VictoryView } from './screens/victory/VictoryView';
 import { buildVictoryViewModel, handleVictoryAction, hasWonGame } from './screens/victory/VictoryAdapter';
+import { processProgress, processRemainingLabel, setDisplayHours } from './viewClock';
 
 type ScreenId = 'storehouse' | 'quarters' | 'infirmary' | 'trainingHall' | 'laboratory' | 'dungeon' | 'warRoom';
 
@@ -74,8 +75,11 @@ const ENABLED_SCREENS = new Set<ScreenId>(['storehouse', 'quarters', 'infirmary'
 
 /** Time only moves on a spin, so a slow periodic refresh just keeps saves and incidental UI fresh. */
 const REFRESH_INTERVAL_SECONDS = 0.5;
-/** How long the wheel turns before its result is revealed (matches WheelWidget.css). */
-const SPIN_ANIMATION_MS = 1600;
+/** A spin plays in two phases: time flows while the wheel turns freely, then the wheel lands. */
+const SPIN_FLOW_MS = 1000;
+const SPIN_LANDING_MS = 1000;
+/** How often visible timers redraw while time flows. */
+const SPIN_FLOW_FRAME_MS = 50;
 
 interface ScreenHandle<Model> { setModel(model: Readonly<Model>): void; destroy(): void }
 
@@ -148,7 +152,6 @@ export class App {
     }, action => {
       if (action.type === 'newGame') { this.startNewGame(); return; }
       if (action.type === 'forceComplete') this.engine.forceCompleteProcess(action.processId);
-      else if (action.type === 'spinDay') this.engine.debugSpin(4);
       else if (action.type === 'copyState') navigator.clipboard.writeText(this.gameStateToJson());
       else if (action.type === 'setMapCoordinates') this.warRoomUi.showMapCoordinates = action.enabled;
       else if (action.type === 'unlockNextTier') this.engine.debugUnlockNextTier();
@@ -176,18 +179,33 @@ export class App {
     window.setInterval(() => this.refresh(false), REFRESH_INTERVAL_SECONDS * 1000);
   }
 
-  /** One spin: the engine resolves it at once; the wheel turns before the result is revealed. */
+  /**
+   * One spin. While the wheel turns freely, the drawn time runs from this clock to the next so
+   * every timer visibly advances; then the engine resolves the clock and the wheel lands on the
+   * rolled sector, revealing its Spin Log block when it stops.
+   */
   private spin(): void {
-    if (this.wheelUi.spinning || this.hasOpenOverlay()) return;
-    const result = this.engine.spin();
-    if (!result) { this.refresh(); return; }
-    this.wheelUi.spinId++;
-    this.wheelUi.spinning = true;
-    this.refresh();
-    window.setTimeout(() => {
-      this.wheelUi.spinning = false;
+    if (this.wheelUi.phase !== 'idle' || this.hasOpenOverlay() || this.engine.spinBlockReason) return;
+    const from = this.engine.state.hours;
+    const to = from + CONFIG.constants.clockHours;
+    const startedAt = performance.now();
+    this.wheelUi.phase = 'flowing';
+    const flow = (): void => {
+      const t = Math.min(1, (performance.now() - startedAt) / SPIN_FLOW_MS);
+      setDisplayHours(from + (to - from) * t);
+      this.refresh(false);
+      if (t < 1) { window.setTimeout(flow, SPIN_FLOW_FRAME_MS); return; }
+      setDisplayHours(null);
+      this.engine.spin();
+      this.wheelUi.spinId++;
+      this.wheelUi.phase = 'landing';
       this.refresh();
-    }, SPIN_ANIMATION_MS);
+      window.setTimeout(() => {
+        this.wheelUi.phase = 'idle';
+        this.refresh();
+      }, SPIN_LANDING_MS);
+    };
+    flow();
   }
 
   private navigate(screen: ScreenId | null): void {
@@ -416,7 +434,7 @@ export class App {
 
   /** Auto-opens the relevant end-of-turn popup (never stacks on top of another open overlay). */
   private checkEndgamePopups(): void {
-    if (this.hasOpenOverlay() || this.wheelUi.spinning) return;
+    if (this.hasOpenOverlay() || this.wheelUi.phase !== 'idle') return;
     const state = this.engine.state;
     if (state.gameOver === 'bankruptcy') { this.openGameOver(); return; }
     if (state.interrogationResult) { this.openInterrogationResult(); return; }
@@ -466,8 +484,8 @@ export class App {
       nextLockedTier: this.engine.nextDebugTier,
       processes: state.processes.map(p => ({
         id: p.id,
-        label: `${p.type} — ${clocksUntil(p.endHour, state.hours)} clock(s) left`,
-        progress: Math.min(1, Math.max(0, (state.hours - p.startHour) / (p.endHour - p.startHour))),
+        label: `${p.type} — ${processRemainingLabel(state, p)} left`,
+        progress: processProgress(state, p),
       })),
     });
 

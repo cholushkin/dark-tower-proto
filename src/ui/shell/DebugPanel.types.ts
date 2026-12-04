@@ -15,7 +15,6 @@ export type DebugPanelAction =
   | Readonly<{ type: 'unlockNextTier' }>
   | Readonly<{ type: 'giveAllUpgrades' }>
   | Readonly<{ type: 'addGold' }>
-  | Readonly<{ type: 'spinDay' }>
   | Readonly<{ type: 'newGame' }>
   | Readonly<{ type: 'copyState' }>;
 export type DebugPanelActionHandler = (action: DebugPanelAction) => void;

@@ -118,7 +118,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "iron_ore", chance: 0.85, min: 3, max: 7 },
                 { itemId: "enchanted_gem", chance: 0.18, min: 1, max: 1 },
             ],
-            prisoners: [{ captureChance: 1, rank: 1, upgradeIds: ['qt_bed'] }],
+            prisoners: [{ captureChance: 1, rank: 1, upgradeIds: ['qt_bed', 'th_eff_1'] }],
         },
         {
             id: "t1_ashford", tier: 1, name: "Ashford Crossroads",
@@ -220,7 +220,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "ancient_crown", chance: 0.22, min: 1, max: 1 },
                 { itemId: "enchanted_gem", chance: 0.35, min: 1, max: 2 },
             ],
-            prisoners: [{ captureChance: 0.6, rank: 3, upgradeIds: ['th_unlock_3_4', 'sh_storage_2', 'wr_enemy_intel_2'] }],
+            prisoners: [{ captureChance: 0.6, rank: 3, upgradeIds: ['th_unlock_3_4', 'sh_storage_2', 'wr_enemy_intel_2', 'th_eff_3'] }],
         },
         {
             id: "t2_wyrmscar", tier: 2, name: "Wyrmscar Hold",
@@ -290,7 +290,7 @@ export const WORLD_1A: WorldDef = {
                 { itemId: "ancient_crown", chance: 0.3, min: 1, max: 2 },
                 { itemId: "cobblestone", chance: 0.9, min: 6, max: 16 },
             ],
-            prisoners: [{ captureChance: 0.65, rank: 3, upgradeIds: ['lab_tier_1', 'th_station', 'wr_enemy_intel_1'] }],
+            prisoners: [{ captureChance: 0.65, rank: 3, upgradeIds: ['lab_tier_1', 'th_station', 'wr_enemy_intel_1', 'th_eff_2'] }],
         },
         // ------------ TIER 3
         {

@@ -52,7 +52,7 @@ export function mountRaidReportView(host:HTMLElement,initialModel:Readonly<RaidR
          <div class="dt-raid__horizontal-scroll dt-raid__minion-list" aria-label="Raid squad results"></div>
        </section>
      </div>
-     <footer class="dt-raid__footer"><div class="dt-raid__footer-info"><span class="dt-raid__pause-label"></span></div>
+     <footer class="dt-raid__footer"><div class="dt-raid__footer-info"></div>
        <button class="dt-raid__battle dt-action dt-action--outline" type="button" aria-haspopup="dialog">Battle Replay</button>
        <button class="dt-raid__claim" type="button"></button>
      </footer>`;
@@ -167,7 +167,6 @@ export function mountRaidReportView(host:HTMLElement,initialModel:Readonly<RaidR
     get('.dt-raid__injury-summary').textContent=next.injurySummary;
     get('.dt-raid__prisoner-count').textContent=String(next.prisoners.length);
     get('.dt-raid__minion-count').textContent=String(next.minions.length);
-    get('.dt-raid__pause-label').textContent=next.pauseLabel;
     const currencies=get('.dt-raid__currencies');
     currencies.replaceChildren(...next.currencies.map(currency=>{
       const cell=document.createElement('div');cell.className='dt-raid__currency';

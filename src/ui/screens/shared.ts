@@ -5,9 +5,11 @@ import { CONFIG } from '../../data/config';
 import type { GameEngine } from '../../engine/GameEngine';
 import type { GameState } from '../../model/GameState';
 import { upgradePurchaseFailure } from '../../systems/upgrades';
-import { incrementalPurchaseFailure, nextCost, nextDuration } from '../../systems/incrementalUpgrades';
+import { incrementalPurchaseFailure, nextCost } from '../../systems/incrementalUpgrades';
 import type { UpgradeCardViewModel } from '../components/UpgradeCard/UpgradeCard.types';
 import { asset } from './assets';
+import { clocksPerWeek } from '../../systems/clock';
+import { processProgress, processRemainingLabel } from '../viewClock';
 
 /** Adapter-side formatting helpers shared by screen adapters. Views never see raw hours/numbers. */
 export function fmtClocks(clocks: number): string {
@@ -19,8 +21,18 @@ export function fmtHours(hours: number): string {
   return fmtClocks(Math.max(0, Math.ceil(hours / CONFIG.constants.clockHours - 1e-9)));
 }
 
+/** Clocks left before the weekly reset, counting the current one. */
+export function fmtClocksToNextWeek(state: GameState): string {
+  return fmtClocks(clocksPerWeek() - (state.clock % clocksPerWeek()));
+}
+
 export function pct(v: number): string {
   return `${Math.round(v * 100)}%`;
+}
+
+/** Compact price tag for upgrade buttons: Gold, then clocks. */
+function upgradePriceLabel(gold: number, clocks: number): string {
+  return `· 🪙 ${gold} · ⏳ ${clocks} ·`;
 }
 
 export function buildFixedUpgradeViewModels(
@@ -42,10 +54,10 @@ export function buildFixedUpgradeViewModels(
       title,
       cardText: def.cardText,
       description: def.description,
-      progress: process ? Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))) : undefined,
-      remainingLabel: process ? fmtHours(Math.max(0, process.endHour - state.hours)) : undefined,
+      progress: process ? processProgress(state, process) : undefined,
+      remainingLabel: process ? processRemainingLabel(state, process) : undefined,
       completed,
-      buttonLabel: process ? 'Upgrade' : `Upgrade · 🪙 ${def.costGold} · ⏳ ${fmtClocks(def.durationClocks)}`,
+      buttonLabel: process ? 'Upgrade' : upgradePriceLabel(def.costGold, def.durationClocks),
       canUpgrade: !completed && disabledReason === undefined,
       disabledReason,
     };
@@ -59,7 +71,6 @@ export function buildIncrementalUpgradeViewModel(state: GameState, def: Incremen
   const level = state.incrementalLevel(def.id);
   const process = state.processes.find(p => p.type === 'incrementalUpgrade' && p.upgradeId === def.id);
   const cost = nextCost(def.id, level);
-  const duration = nextDuration(def.id, level);
   const disabledReason = incrementalPurchaseFailure(state, def.id);
 
   return {
@@ -69,10 +80,10 @@ export function buildIncrementalUpgradeViewModel(state: GameState, def: Incremen
     title: def.name,
     cardText: def.cardText,
     description: def.description,
-    progress: process ? Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))) : undefined,
-    remainingLabel: process ? fmtHours(Math.max(0, process.endHour - state.hours)) : undefined,
+    progress: process ? processProgress(state, process) : undefined,
+    remainingLabel: process ? processRemainingLabel(state, process) : undefined,
     completed: false,
-    buttonLabel: process ? 'Upgrade' : `Upgrade · 🪙 ${cost} · ⏳ ${fmtHours(duration)}`,
+    buttonLabel: process ? 'Upgrade' : upgradePriceLabel(cost, def.durationClocks),
     canUpgrade: disabledReason === undefined,
     disabledReason,
   };

@@ -4,7 +4,7 @@ import type { GameEngine } from '../../../engine/GameEngine';
 import { discoveredCounts } from '../../../systems/raidReport';
 import { missionDef } from '../../../systems/world';
 import type { MinionComponentViewModel, MinionConditionDisplay } from '../../components/MinionComponent/MinionComponent.types';
-import { fmtClocks, fmtHours, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather } from '../shared';
+import { fmtClocks, fmtHours, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather , fmtClocksToNextWeek } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import { buildBattleVisualizationViewModel } from '../battle-visualization/BattleVisualizationAdapter';
 import type { BattleVisualizationViewModel } from '../battle-visualization/BattleVisualizationViewModel';
@@ -69,7 +69,7 @@ export function buildRaidReportViewModel(engine: GameEngine, missionId: string):
   const village = state.villageState(missionId);
   const { defendersBefore, defendersRemaining } = draft;
   const garrisonSize = Math.max(mission.defenderRanks.length, defendersBefore ?? 0);
-  const recoveryIn = fmtHours(Math.max(0, (state.week + 1) * CONFIG.constants.weekDays * 24 - state.hours));
+  const recoveryIn = fmtClocksToNextWeek(state);
   const injuredCount = draft.injuredMinionIds.length;
   const defenderResultLabel = defendersRemaining !== undefined
     ? `Defenders incapacitated: ${garrisonSize - defendersRemaining} · Remaining: ${defendersRemaining} of ${garrisonSize}`
@@ -106,9 +106,8 @@ export function buildRaidReportViewModel(engine: GameEngine, missionId: string):
     loot,
     prisoners,
     minions,
-    claim: { label: 'Claim', canClaim: true },
+    claim: { label: 'Teleport to the Tower', canClaim: true },
     canViewBattle: draft.battleReplay !== undefined,
-    pauseLabel: 'Time only moves when you spin the Wheel of Fortune',
   };
 }
 

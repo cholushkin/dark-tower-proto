@@ -60,10 +60,10 @@ export const CONFIG: GameConfig = {
     incrementalUpgrades: INCREMENTAL_UPGRADES,
 
     trainingTransitions: [
-        { fromRank: 1, toRank: 2, costGold: 50, durationClocks: 1 },
-        { fromRank: 2, toRank: 3, costGold: 120, durationClocks: 2 },
-        { fromRank: 3, toRank: 4, costGold: 260, durationClocks: 3 },
-        { fromRank: 4, toRank: 5, costGold: 500, durationClocks: 4 },
+        { fromRank: 1, toRank: 2, costGold: 50 },
+        { fromRank: 2, toRank: 3, costGold: 120 },
+        { fromRank: 3, toRank: 4, costGold: 260 },
+        { fromRank: 4, toRank: 5, costGold: 500 },
     ],
 
     towerXpThresholds: [0, 30, 70, 120, 190, 280, 400, 550, 750, 1000, 1300],
@@ -97,6 +97,7 @@ export const CONFIG: GameConfig = {
         bedEvictionClocks: 8,
         instantSaleFraction: 0.5,
         saleClocks: 3,
+        trainingClocks: 4,
         dungeonClocks: 2,
         dungeonHighRank: 4,
         recruitedInjuredChance: 0.5,

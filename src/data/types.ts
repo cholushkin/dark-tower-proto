@@ -32,7 +32,6 @@ export interface TrainingTransitionDef {
     fromRank: number;
     toRank: number;
     costGold: number;
-    durationClocks: number;
 }
 
 export type UpgradeEffect =
@@ -42,6 +41,7 @@ export type UpgradeEffect =
     | { type: "treatmentBed" }
     | { type: "treatmentEfficiency"; clocks: number }
     | { type: "trainingUnlock"; fromRank: number }
+    | { type: "trainingEfficiency"; clocks: number }
     | { type: "instantKill"; chance: number; chancePerRank: number }
     | { type: "laboratoryTier"; tier: number }
     | { type: "minionStat"; stat: "attack" | "defense"; value: number }
@@ -219,6 +219,7 @@ export interface Constants {
     bedEvictionClocks: number;
     instantSaleFraction: number;
     saleClocks: number;
+    trainingClocks: number;
     dungeonClocks: number;
     /** Prisoners at or above this rank need one more processing clock. */
     dungeonHighRank: number;

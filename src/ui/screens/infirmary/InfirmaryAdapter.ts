@@ -5,6 +5,7 @@ import { asset } from '../assets';
 import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtClocks, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { InfirmaryAction, InfirmaryViewModel } from './InfirmaryViewModel';
+import { processProgress, processRemainingLabel } from '../../viewClock';
 
 const roomImage = asset('rooms/infirmary.webp');
 const bedImage = asset('slots/slot-infirmary.webp');
@@ -35,9 +36,9 @@ export function buildInfirmaryViewModel(engine: GameEngine): InfirmaryViewModel 
         card: buildMinionCard(state, minion),
         name,
         portrait: portraitFor(minion.id),
-        remainingLabel: fmtHours(Math.max(0, process.endHour - state.hours)),
+        remainingLabel: processRemainingLabel(state, process),
         remainingTooltip: `${name} is being treated`,
-        restProgress: Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))),
+        restProgress: processProgress(state, process),
         conditionBadges,
       },
     };

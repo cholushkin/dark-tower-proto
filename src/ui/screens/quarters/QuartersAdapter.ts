@@ -7,6 +7,7 @@ import { asset } from '../assets';
 import { buildIncrementalUpgradeViewModel, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { QuartersAction, QuartersViewModel } from './QuartersViewModel';
+import { processProgress, processRemainingLabel } from '../../viewClock';
 
 const roomImage = asset('rooms/quarters.webp');
 const bedImage = asset('slots/slot-bed.webp');
@@ -36,9 +37,9 @@ export function buildQuartersViewModel(engine: GameEngine): QuartersViewModel {
         card: buildMinionCard(state, minion),
         name,
         portrait: portraitFor(minion.id),
-        remainingLabel: fmtHours(Math.max(0, process.endHour - state.hours)),
+        remainingLabel: processRemainingLabel(state, process),
         remainingTooltip: `${name} is resting`,
-        restProgress: Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))),
+        restProgress: processProgress(state, process),
         conditionBadges,
       },
     };

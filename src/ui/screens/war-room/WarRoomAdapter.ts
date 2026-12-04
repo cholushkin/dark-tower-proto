@@ -6,9 +6,10 @@ import { canLaunchRaid, missionDef } from '../../../systems/world';
 import type { MinionComponentViewModel, MinionConditionDisplay } from '../../components/MinionComponent/MinionComponent.types';
 import type { MissionPinViewModel, MissionVisualState } from '../../components/MissionPin/MissionPin.types';
 import { asset } from '../assets';
-import { buildFixedUpgradeViewModels, fmtClocks, fmtHours, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather, pct, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, fmtClocks, fmtHours, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather, pct, requestRoomUpgrade, roomUpgradeDefs , fmtClocksToNextWeek } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { MissionDetailViewModel, MissionParameterViewModel, RewardPreviewViewModel, WarRoomAction, WarRoomMinionViewModel, WarRoomViewModel } from './WarRoomViewModel';
+import { processProgress, processRemainingLabel } from '../../viewClock';
 
 export interface WarRoomUiState {
   showMapCoordinates: boolean;
@@ -62,7 +63,7 @@ function buildMissionDetail(engine: GameEngine, ui: WarRoomUiState, missionId: s
   const village = state.villageState(missionId);
   const defenderCount = village.activeDefenderRanks.length;
   const garrisonSize = mission.defenderRanks.length;
-  const recoveryIn = fmtHours(Math.max(0, (state.week + 1) * CONFIG.constants.weekDays * 24 - state.hours));
+  const recoveryIn = fmtClocksToNextWeek(state);
   const lootIntel = state.lootIntelLevel();
 
   const rewards: RewardPreviewViewModel[] = mission.loot.map(l => {
@@ -77,8 +78,8 @@ function buildMissionDetail(engine: GameEngine, ui: WarRoomUiState, missionId: s
     const processId = state.missionRunningProcess.get(missionId);
     const process = state.processes.find(p => p.id === processId);
     if (process) {
-      activeProgress = Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour)));
-      activeRemainingTime = fmtHours(Math.max(0, process.endHour - state.hours));
+      activeProgress = processProgress(state, process);
+      activeRemainingTime = processRemainingLabel(state, process);
     }
     statusLabel = 'Raid in progress';
   } else if (liveState === 'COMPLETED_UNCLAIMED') statusLabel = 'Minions returning · View Report';

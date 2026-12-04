@@ -55,13 +55,16 @@ Changing it is a design decision — record it there rather than reordering sile
 
 ## UI
 
-`App.ts` spins from the Spin button or Space, ignores spins while an overlay is open or the wheel
-animation (1.6 s) is running, and hides the newest log block until the animation lands. There is
-no animation-frame loop: the UI refreshes on a 500 ms interval and after every action.
+`App.ts` spins from the Spin button or Space and ignores spins while an overlay is open or a spin
+is playing. A spin plays in two phases. **Flowing** (about 1 s): the wheel turns freely and
+`ui/viewClock.ts`'s display time runs from the current clock to the next, so every timer and
+progress bar (adapters read time through `processProgress`/`processRemainingLabel`) visibly
+advances; the engine has not changed yet. **Landing** (about 1 s): `engine.spin()` resolves the
+clock, and the wheel slows onto the rolled sector; the newest Spin Log block stays hidden until it
+stops. Outside a spin the UI refreshes on a 500 ms interval and after every action.
 
 ## Debug paths
 
 `GameEngine.forceCompleteProcess(processId)` completes one process immediately without moving the
-clock, so it never triggers nightfall, payday, or departures. `debugSpin(count)` spins up to
-`count` times and stops at a locked spin (Debug Panel "Spin ×4"). `selftest.ts` uses both, plus
+clock, so it never triggers nightfall, payday, or departures. `selftest.ts` uses it plus
 `spin({ sectorId })` to force sectors.

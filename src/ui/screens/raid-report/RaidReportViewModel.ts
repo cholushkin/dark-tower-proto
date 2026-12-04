@@ -26,7 +26,6 @@ export interface RaidReportViewModel {
   readonly minions: readonly Readonly<MinionComponentViewModel>[];
   readonly claim: Readonly<{label:string; canClaim:boolean; disabledReason?:string}>;
   readonly canViewBattle: boolean;
-  readonly pauseLabel: string;
 }
 export type RaidReportAction =
   | Readonly<{type:'claimRequested'; raidId:string}>

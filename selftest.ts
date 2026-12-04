@@ -119,7 +119,7 @@ console.log("\n[3] Raid lifecycle");
     const draft = engine.state.pendingReports.get("t1_millbrook")!;
     check(draft !== undefined, "a raid report draft exists");
     check(draft.success && draft.defendersRemaining === 0, "attackers win when every defender is defeated");
-    check(buildRaidReportViewModel(engine, draft.missionId)?.claim.label === 'Claim', 'a victory report offers Claim');
+    check(buildRaidReportViewModel(engine, draft.missionId)?.claim.label === 'Teleport to the Tower', 'a victory report offers Teleport to the Tower');
     check(squad.every(id => engine.state.findMinion(id)!.activity.type === "raid"), "squad stays reserved until Claim");
 
     const warRoom = createWarRoomUiState();
@@ -1001,7 +1001,7 @@ console.log("\n[21] Failed raids, persistent damage, and recovery");
     engine.forceCompleteProcess(findProcess(engine, 'raid').id);
     const report = state.pendingReports.get(id)!;
     check(!report.success && report.defenderLosses === 1 && report.defendersRemaining === 2, 'defenders win when attackers fall and defenders survive');
-    check(buildRaidReportViewModel(engine, id)?.claim.label === 'Claim', 'a defeat report also offers Claim');
+    check(buildRaidReportViewModel(engine, id)?.claim.label === 'Teleport to the Tower', 'a defeat report also offers Teleport to the Tower');
     check(state.villageState(id).activeDefenderRanks.join(',') === '4,4', 'only the surviving defender ranks persist in village state');
     check(JSON.stringify(state.villageState(id).rewards) === stock, 'failed raids do not consume or reroll weekly stock');
     check(report.goldFound === 0 && report.crystalsFound === 0 && report.lootCopies.length === 0 && report.prisonersFound.length === 0, 'defeat reserves no village rewards');
@@ -1530,6 +1530,21 @@ console.log("\n[30] Wheel of Fortune: spins, sectors, Spin Log, and migration");
     check(migrated.hours === 36 && migrated.processes.length === 0, 'old saves snap forward to the next clock and drop walk-back timers');
     const loaded = new GameEngine(migrated);
     check(loaded.state.weekEvent !== null && loaded.state.weekAnnouncement === null, 'loading an old save picks a wheel without a duplicate New Week popup');
+}
+
+console.log("\n[31] Training takes four clocks; Training Efficiency removes one each");
+{
+    const engine = new GameEngine(new GameState(() => 0));
+    const state = engine.state;
+    check(state.trainingClocks() === 4, 'every training starts at four clocks');
+    for (const id of ['th_eff_1', 'th_eff_2', 'th_eff_3']) state.purchasedUpgrades.add(id);
+    check(state.trainingClocks() === 1, 'three Training Efficiency upgrades bring training down to one clock');
+    state.purchasedUpgrades.add('th_unlock_1_2');
+    state.gold = 1000;
+    const minion = state.minions.find(m => m.rank === 1 && m.activity.type === 'idle')!;
+    check(engine.startTraining(minion.id), 'training starts');
+    const training = findProcess(engine, 'training');
+    check(training.endHour - training.startHour === clocksToHours(1), 'the training timer uses the shortened clocks');
 }
 
 console.log(`\n== All ${passed} checks passed ==`);

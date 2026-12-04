@@ -28,7 +28,10 @@ with one implementation-only mechanic discovered during the architecture audit.
 
 - **Decision:** only station count and sequential rank-transition unlocks exist; no training-speed
   upgrade.
-- **Status:** prototype default, matches design doc §4.4's explicit statement.
+- **Status:** **superseded** by the user's decision that every training lasts 4 clocks and three
+  Training Efficiency upgrades shorten it (design §4.4). Prototype defaults for the new upgrades:
+  costs 150 / 350 / 700 Gold, construction 1 / 1 / 2 clocks; prisoners reveal them at Greyshore
+  Landing (Tier 1), Saltmere Shoals (Tier 2), and Ironspire Bastion (Tier 2).
 
 ### Recovery priority and bed-eviction clock
 
@@ -155,6 +158,9 @@ with one implementation-only mechanic discovered during the architecture audit.
   incremental upgrades take 1 clock. Wheel contents (`src/data/wheels.ts`): a standard wheel plus
   dragon, gold, and grim variants picked by weekly event; Week 1 is a fixed "Week of the First
   Spin" event with no gift so the starting inventory stays predictable. The Spin Log keeps the
-  last 300 spins. The wheel animates for about 1.6 s and the newest log block appears when it
-  lands. The Debug Panel's "Spin ×4" and forcing a sector are debug/test-only.
+  last 300 spins. A spin plays in two phases of about 1 s each: the wheel turns freely while the
+  drawn time flows to the next clock (timers and progress bars advance), then the engine resolves
+  the clock and the wheel slows onto the landed sector, whose log block appears when it stops.
+  Forcing a sector is test-only. The Raid Report's Claim button reads "Teleport to the Tower"
+  (presentation only; the action is still Claim).
 - **Status:** implemented as a prototype default. Open items are in design §12.

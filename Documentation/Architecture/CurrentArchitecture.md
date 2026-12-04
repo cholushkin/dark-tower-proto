@@ -216,7 +216,7 @@ as such rather than repeated as new information.
   (`dungeon.ts:60-61`). `DarkTowerGameDesign.md` §12 already lists this as an unresolved,
   not-yet-adopted rule — no new divergence here, just confirming the code matches what the design
   doc says the prototype does.
-- **Dev-only debug tools.** The `DebugPanel` adds force-complete, "Spin ×4", and other shortcuts
+- **Dev-only debug tools.** The `DebugPanel` adds force-complete and other shortcuts
   for development convenience (`src/ui/shell/DebugPanel.ts`); they are not part of the design.
 - **World Map layout.** Already documented in `DarkTowerGameDesign.md` §5.1 as a deliberate
   "presentation simplification" (grouped sections instead of literal concentric rings); the

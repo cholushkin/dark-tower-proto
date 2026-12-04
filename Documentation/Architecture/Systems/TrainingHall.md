@@ -20,9 +20,8 @@ derived (`trainingStationCount()`), fed by the `th_station` incremental upgrade
 
 ## Notes for agents
 
-- There is deliberately **no training-speed upgrade** (design doc §4.4, confirmed in
-  `readme.md`'s defaults list) — only station count and rank-transition unlocks affect training.
-  Don't add a speed multiplier without an explicit design decision.
+- Every training lasts `CONFIG.constants.trainingClocks`; `GameState.trainingClocks()` subtracts
+  completed `trainingEfficiency` upgrades (minimum 1). Transitions differ only in cost.
 - A trained minion becomes Tired and is picked up by Recovery's `assignBeds()` on the next
   auto-assignment pass (`trainingHall.ts:51` calls `markWaitingIfIdle`) — see
   [`Recovery.md`](Recovery.md).

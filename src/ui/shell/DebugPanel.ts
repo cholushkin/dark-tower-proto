@@ -18,7 +18,6 @@ export function mountDebugPanel(host: HTMLElement, initial: Readonly<DebugPanelV
           <button type="button" data-action="unlockNextTier">Unlock next tier</button>
           <button type="button" data-action="giveAllUpgrades" title="Make all upgrades available for construction">Give all upgrades</button>
           <button type="button" data-action="addGold">+1,000 gold</button>
-          <button type="button" data-action="spinDay" title="Spin four times (one day), stopping at a locked spin">Spin ×4</button>
         </div>
         <label class="dt-debug__option"><input type="checkbox" data-role="map-coordinates" /> Render percent on the map</label>
         <div class="dt-debug__processes"></div>
@@ -41,7 +40,6 @@ export function mountDebugPanel(host: HTMLElement, initial: Readonly<DebugPanelV
   unlockNextTier.addEventListener('click', () => onAction({ type: 'unlockNextTier' }), { signal: abort.signal });
   host.querySelector('[data-action="giveAllUpgrades"]')!.addEventListener('click', () => onAction({ type: 'giveAllUpgrades' }), { signal: abort.signal });
   host.querySelector('[data-action="addGold"]')!.addEventListener('click', () => onAction({ type: 'addGold' }), { signal: abort.signal });
-  host.querySelector('[data-action="spinDay"]')!.addEventListener('click', () => onAction({ type: 'spinDay' }), { signal: abort.signal });
 
   function setModel(model: Readonly<DebugPanelViewModel>): void {
     unlockNextTier.disabled = model.nextLockedTier === undefined;

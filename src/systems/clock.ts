@@ -1,17 +1,11 @@
 import { CONFIG } from "../data/config";
 
 export const CLOCK_NAMES = ["Morning", "Day", "Evening", "Night"] as const;
-export type ClockName = (typeof CLOCK_NAMES)[number];
 export const NIGHT_CLOCK = 3;
 const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export function clocksToHours(clocks: number): number {
     return clocks * CONFIG.constants.clockHours;
-}
-
-/** Absolute clock index for an internal hour value. */
-export function clockOfHour(hours: number): number {
-    return Math.floor(hours / CONFIG.constants.clockHours + 1e-9);
 }
 
 export function clocksPerWeek(): number {
@@ -43,8 +37,4 @@ export function weekdayName(dayOfWeek: number): string {
 /** Remaining whole clocks until an internal end hour (at least 0). */
 export function clocksUntil(endHour: number, now: number): number {
     return Math.max(0, Math.ceil((endHour - now) / CONFIG.constants.clockHours - 1e-9));
-}
-
-export function formatClockLabel(clock: number): string {
-    return `Day ${dayOfClock(clock) + 1} · ${CLOCK_NAMES[clockOfDay(clock)]}`;
 }

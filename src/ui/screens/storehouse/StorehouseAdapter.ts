@@ -6,6 +6,7 @@ import type { ItemComponentViewModel } from '../../components/ItemComponent/Item
 import { asset } from '../assets';
 import { buildFixedUpgradeViewModels, fmtClocks, fmtHours, itemIconFor, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import type { StorehouseAction, StorehouseViewModel } from './StorehouseViewModel';
+import { processProgress, processRemainingLabel } from '../../viewClock';
 
 const roomImage = asset('rooms/storehouse.webp');
 
@@ -78,8 +79,8 @@ export function buildStorehouseViewModel(engine: GameEngine, ui: StorehouseUiSta
         sale: {
           status: 'selling',
           sellLabel: `Sell · ${selling.goldValue} 🪙`,
-          progress: Math.min(1, Math.max(0, (state.hours - selling.startHour) / (selling.endHour - selling.startHour))),
-          remainingLabel: fmtHours(Math.max(0, selling.endHour - state.hours)),
+          progress: processProgress(state, selling),
+          remainingLabel: processRemainingLabel(state, selling),
           instantSellLabel: instantSellLabel(selling.goldValue),
           canInstantSell: true,
         },

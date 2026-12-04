@@ -66,7 +66,7 @@ export function mountUpgradeCard(host: HTMLElement, initial: Readonly<UpgradeCar
     get('.dt-upgrade__fill').style.width = String((model.progress ?? 0) * 100) + '%';
     get('.dt-upgrade__remaining').textContent = model.remainingLabel ?? '';
     button.disabled = !model.canUpgrade;
-    button.title = !model.canUpgrade ? (model.disabledReason ?? 'Upgrade unavailable') : '';
+    button.title = !model.canUpgrade ? (model.disabledReason ?? 'Upgrade unavailable') : `Upgrade ${model.title}`;
   }
   host.replaceChildren(root);
   setModel(initial);

@@ -57,7 +57,6 @@
 .dt-raid__empty {font-size:13px;color:#ac96b3;padding:16px 4px;}
 .dt-raid__footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:72px;padding:9px 17px 11px;border-top:1px solid #784765;background:#1b1325;border-radius:0 0 13px 13px;}
 .dt-raid__footer-info{margin-right:auto;min-width:0;}
-.dt-raid__pause-label{font-size:12px;color:#c8a9d2;}
 .dt-raid__footer .dt-raid__battle{min-height:51px;white-space:nowrap;}
 .dt-raid__claim{min-width:210px;height:51px;padding:9px 28px;border:1px solid #ffe2a0;border-radius:9px;background:linear-gradient(#ffe08a 0%,#e7a33f 60%,#b97625 100%);color:#32200f;font:900 27px Georgia,serif;cursor:pointer;box-shadow:0 3px 0 #75421a,0 0 13px #f9c4523c;text-shadow:0 1px #fff5b6;}
 .dt-raid__claim:hover:not(:disabled){filter:brightness(1.12)}
@@ -76,7 +75,6 @@
  .dt-raid__collection-heading h3{font-size:20px;}
  .dt-raid__footer{flex-wrap:wrap;min-height:64px;padding:8px 12px;background:#1b1325f7;}
  .dt-raid__footer .dt-raid__battle{min-height:47px;flex:none;}
- .dt-raid__pause-label{font-size:10px}
  .dt-raid__claim{min-width:128px;height:47px;padding:4px 10px;font-size:22px;}
 }
 @media(prefers-reduced-motion:reduce){.dt-raid__popup *{transition:none!important}}

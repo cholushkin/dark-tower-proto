@@ -3,6 +3,7 @@ import type { PrisonCellViewModel, PrisonerViewModel } from '../../components/Pr
 import { asset } from '../assets';
 import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtClocks, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import type { DungeonAction, DungeonViewModel } from './DungeonViewModel';
+import { processProgress, processRemainingLabel } from '../../viewClock';
 
 const roomImage = asset('rooms/dungeon.webp');
 const emptyCellImage = asset('slots/slot-dungeon-cell.webp');
@@ -33,9 +34,9 @@ export function buildDungeonViewModel(engine: GameEngine): DungeonViewModel {
         name,
         portrait: prisonerPortrait(prisoner.id),
         processLabel: ready ? 'Interrogation complete' : 'Interrogation',
-        remainingLabel: ready ? 'Ready to claim' : process ? fmtHours(Math.max(0, process.endHour - state.hours)) : 'Waiting',
+        remainingLabel: ready ? 'Ready to claim' : process ? processRemainingLabel(state, process) : 'Waiting',
         remainingTooltip: ready ? 'Claim the interrogation result' : `${name} is being interrogated`,
-        progress: ready ? 1 : process ? Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))) : 0,
+        progress: ready ? 1 : process ? processProgress(state, process) : 0,
       },
     };
   });

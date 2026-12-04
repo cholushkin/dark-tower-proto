@@ -26,7 +26,6 @@
 .ww-rotor {
   transform-box: view-box;
   transform-origin: 50% 50%;
-  transition: transform 1.5s cubic-bezier(.12, .78, .18, 1);
 }
 .ww-rotor text { pointer-events: none; }
 .ww-dividers line { stroke: #2a1226; stroke-width: .9; }
@@ -71,22 +70,43 @@
   text-overflow: ellipsis;
   box-shadow: 0 2px 0 #8a5a33;
 }
+/* Week strip: one cell per day, payday crowned. */
+.ww-days { width: 100%; display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 9px; }
+.ww-day-cell {
+  position: relative;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: #2a1226;
+  box-shadow: inset 0 0 0 1.5px #8a5a7c;
+  color: var(--dt-ink);
+  font-size: 11px;
+  font-weight: 800;
+}
+.ww-day-cell.is-past { color: var(--dt-muted); opacity: .6; }
+.ww-day-cell.is-payday { box-shadow: inset 0 0 0 2px var(--dt-accent); color: var(--dt-accent); }
+.ww-day-cell.is-current { background: var(--dt-accent); box-shadow: inset 0 0 0 2px var(--dt-accent-strong); color: var(--dt-accent-ink); opacity: 1; }
+.ww-payday-icon { position: absolute; width: 14px; height: 11px; bottom: calc(100% + 1px); left: 50%; transform: translateX(-50%); color: var(--dt-accent); }
+
 .ww-clocks { grid-area: clocks; align-self: end; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .ww-clock {
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 5px 1px 4px;
+  justify-content: center;
+  padding: 6px 1px;
   background: #2a1226;
   border: 2px solid #8a5a7c;
   border-radius: 7px;
   color: var(--dt-muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .2px;
 }
 .ww-clock.is-active { background: var(--dt-accent); border-color: var(--dt-accent-strong); color: var(--dt-accent-ink); }
-.ww-clock-icon { font-size: 20px; line-height: 1; }
-.ww-clock-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .2px; }
 
 /* Lever + Spin */
 .ww-lever {
@@ -148,7 +168,7 @@
 /* Spin Log */
 .ww-log {
   width: 100%;
-  height: 190px;
+  height: 175px;
   margin-top: 0;
   padding: 8px 12px;
   overflow-y: auto;
@@ -169,6 +189,5 @@
 .ww-log-empty { margin: 0; color: var(--dt-muted); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ww-rotor { transition-duration: .3s; }
   .ww-widget.is-pulling .ww-lever-arm { animation: none; }
 }

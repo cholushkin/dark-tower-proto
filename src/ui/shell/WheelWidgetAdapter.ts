@@ -1,21 +1,20 @@
+import { CONFIG } from '../../data/config';
 import type { WheelSectorEffect } from '../../data/types';
 import type { GameEngine } from '../../engine/GameEngine';
 import { CLOCK_NAMES, clockOfDay, dayOfClock, dayOfWeekOfClock, weekOfClock, weekdayName } from '../../systems/clock';
 import { currentWheel } from '../../systems/wheel';
 import { pct } from '../screens/shared';
-import type { WheelWidgetViewModel } from './WheelWidget.types';
+import type { WheelSpinPhase, WheelWidgetViewModel } from './WheelWidget.types';
 
 /** UI-only wheel state owned by the App controller. */
 export interface WheelWidgetUiState {
   spinId: number;
-  spinning: boolean;
+  phase: WheelSpinPhase;
 }
 
 export function createWheelWidgetUiState(): WheelWidgetUiState {
-  return { spinId: 0, spinning: false };
+  return { spinId: 0, phase: 'idle' };
 }
-
-const CLOCK_ICONS = ['🌅', '☀️', '🌇', '🌙'];
 
 const SECTOR_COLORS: Record<WheelSectorEffect['type'], string> = {
   quiet: '#4f9b4a',
@@ -39,22 +38,26 @@ export function buildWheelWidgetModel(engine: GameEngine, ui: WheelWidgetUiState
   const blocked = engine.spinBlockReason;
   const dayOfWeek = dayOfWeekOfClock(clock);
 
-  // While the wheel is still turning, the newest block stays hidden so the result isn't spoiled.
-  const visibleLog = ui.spinning ? state.spinLog.slice(0, -1) : state.spinLog;
+  // While the wheel is landing, the newest block stays hidden so the result isn't spoiled.
+  const visibleLog = ui.phase === 'landing' ? state.spinLog.slice(0, -1) : state.spinLog;
   return {
     weekLabel: `Week ${weekOfClock(clock) + 1}`,
     dayLabel: `Day ${dayOfWeek + 1} of 7: ${weekdayName(dayOfWeek)}`,
-    clocks: CLOCK_NAMES.map((label, index) => ({ label, icon: CLOCK_ICONS[index], active: index === clockOfDay(clock) })),
+    days: Array.from({ length: CONFIG.constants.weekDays }, (_, index) => {
+      const name = weekdayName(index);
+      return { letter: name[0], name, current: index === dayOfWeek, past: index < dayOfWeek, payday: index === CONFIG.constants.weekDays - 1 };
+    }),
+    clocks: CLOCK_NAMES.map((label, index) => ({ label, active: index === clockOfDay(clock) })),
     sectors: wheel.sectors.map(sector => ({
       id: sector.id, icon: sector.icon, label: sector.label, description: sector.description,
       chanceLabel: pct(total > 0 ? sector.weight / total : 0), weight: sector.weight,
       color: SECTOR_COLORS[sector.effect.type],
     })),
     restingSectorIndex: resting >= 0 ? resting : null,
-    canSpin: !blocked && !ui.spinning && !overlayOpen,
-    spinHint: blocked ?? (ui.spinning ? 'The wheel is turning…' : 'Advance one clock and trigger one event (Space).'),
+    canSpin: !blocked && ui.phase === 'idle' && !overlayOpen,
+    spinHint: blocked ?? (ui.phase !== 'idle' ? 'The wheel is turning…' : 'Advance one clock and trigger one event (Space).'),
     spinId: ui.spinId,
-    spinning: ui.spinning,
+    phase: ui.phase,
     log: visibleLog.map(entry => {
       const day = dayOfClock(entry.clock);
       return {

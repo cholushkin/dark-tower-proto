@@ -150,7 +150,7 @@ export class GameEngine {
             case "raid": {
                 const report = this.state.pendingReports.get(process.missionId);
                 const outcome = report?.success ? "victory" : "defeat";
-                return `⚔️ Raid on ${missionDef(process.missionId).name}: ${outcome}. The report is ready to Claim.`;
+                return `⚔️ Raid on ${missionDef(process.missionId).name}: ${outcome}. Open the report to teleport the squad to the Tower.`;
             }
         }
     }
@@ -203,11 +203,6 @@ export class GameEngine {
 
     debugAddGold(): void {
         creditGold(this.state, 1_000);
-    }
-
-    /** Spins up to `count` times, stopping early at a locked spin. */
-    debugSpin(count: number): void {
-        for (let i = 0; i < count; i++) if (!this.spin()) return;
     }
 
     // ---- Action API (thin pass-throughs the UI calls directly) ----

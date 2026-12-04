@@ -47,7 +47,7 @@ export function startTraining(state: GameState, minionId: string, now: number): 
     spend(state, transition.costGold);
     const process: TrainingProcess = {
         id: state.genId("train"), type: "training",
-        startHour: now, endHour: now + clocksToHours(transition.durationClocks),
+        startHour: now, endHour: now + clocksToHours(state.trainingClocks()),
         minionId, fromRank: transition.fromRank, toRank: transition.toRank,
     };
     state.processes.push(process);

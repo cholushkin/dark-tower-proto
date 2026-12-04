@@ -203,6 +203,10 @@ export class GameState {
         return Math.max(1, CONFIG.constants.treatmentClocks - this.sumEffect(e => (e.type === "treatmentEfficiency" ? e.clocks : null)));
     }
 
+    trainingClocks(): number {
+        return Math.max(1, CONFIG.constants.trainingClocks - this.sumEffect(e => (e.type === "trainingEfficiency" ? e.clocks : null)));
+    }
+
     dungeonClocks(rank: number): number {
         const base = CONFIG.constants.dungeonClocks + (rank >= CONFIG.constants.dungeonHighRank ? 1 : 0);
         return Math.max(1, base - this.sumEffect(e => (e.type === "tortureEfficiency" ? e.clocks : null)));

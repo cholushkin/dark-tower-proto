@@ -9,6 +9,7 @@ import { asset } from '../assets';
 import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtClocks, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { TrainingHallAction, TrainingHallViewModel } from './TrainingHallViewModel';
+import { processProgress, processRemainingLabel } from '../../viewClock';
 
 const roomImage = asset('rooms/training-hall.webp');
 const stationImage = asset('slots/slot-training-station.webp');
@@ -69,9 +70,9 @@ export function buildTrainingHallViewModel(engine: GameEngine, ui: TrainingHallU
       nextRank: process.toRank,
       rankLabel: fromRankDef.name,
       nextRankLabel: toRankDef.name,
-      timeRemainingLabel: fmtHours(Math.max(0, process.endHour - state.hours)),
+      timeRemainingLabel: processRemainingLabel(state, process),
       timeRemainingTooltip: `${name} is training`,
-      progress: Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))),
+      progress: processProgress(state, process),
     };
     return { id: `station-${index}`, label: `Station ${index + 1}`, artworkSrc, artworkAlt: `Training station ${index + 1}`, canAssign: false, occupant };
   });
@@ -91,7 +92,7 @@ export function buildTrainingHallViewModel(engine: GameEngine, ui: TrainingHallU
         portrait: portraitFor(m.id),
         detail: nextRankDef ? `${rankDef.name} → ${nextRankDef.name}` : rankDef.name,
         costLabel: transition ? `${transition.costGold}g` : '—',
-        durationLabel: transition ? fmtClocks(transition.durationClocks) : '—',
+        durationLabel: transition ? fmtClocks(state.trainingClocks()) : '—',
         selectable: !disabledReason,
         disabledReason,
       };

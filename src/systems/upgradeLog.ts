@@ -23,6 +23,7 @@ function describeEffect(effect: UpgradeEffect | IncrementalUpgradeDef["effect"])
         case "treatmentBed": return "+1 treatment bed";
         case "treatmentEfficiency": return `${clocksLabel(effect.clocks)} shorter treatment`;
         case "trainingStation": return "+1 training station";
+        case "trainingEfficiency": return `${clocksLabel(effect.clocks)} shorter training`;
         case "trainingUnlock": return `unlocks Rank ${effect.fromRank} → ${effect.fromRank + 1} training`;
         case "instantKill": return `${Math.round(effect.chance * 10000) / 100}% instant-kill chance at Rank 1, +${Math.round(effect.chancePerRank * 10000) / 100} percentage points per rank`;
         case "laboratoryTier": return `unlocks Tier ${effect.tier} Laboratory upgrades`;

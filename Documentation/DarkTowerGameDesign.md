@@ -261,7 +261,7 @@ Training Hall increases Rank through **manual assignments**.
 
 - The player assigns an eligible minion to an available **Training Station**.
 - One completed session advances Rank by **exactly one**.
-- Cost and duration are configured separately for each Rank transition. Starting durations: **1→2: 1 clock**, **2→3: 2 clocks**, **3→4: 3 clocks**, **4→5: 4 clocks**.
+- Cost is configured separately for each Rank transition. Every training lasts **4 clocks**; only Training Efficiency upgrades shorten it.
 - Training may start only when the target transition upgrade has been acquired through interrogation and completed, including Rookie→Grunt (1→2).
 - Minions with `Tired` or `Injured` cannot start training.
 - A trained minion becomes `Tired` and can automatically recover in Quarters.
@@ -271,7 +271,7 @@ Training Hall increases Rank through **manual assignments**.
 - **Extra Training Station:** each completed upgrade adds one station after 1 clock of construction.
 - **Advanced Training:** sequentially unlocks Rank transitions: 1→2, then 2→3, then 3→4, then 4→5.
 - **Jiu-Jitsu:** once completed, gives each minion attack a chance to kill its target instantly. Configure a base chance at Rank 1 and an additive bonus for each rank above it. Discover it by interrogating a prisoner from Thornwall Garrison in Tier 2.
-- There is **no Training Speed upgrade**.
+- **Training Efficiency I–III:** each removes 1 clock from training (4 → 3 → 2 → 1, minimum 1). Each requires the previous one. A completed upgrade does not change trainings already running.
 
 ### 4.5 Laboratory
 
@@ -453,7 +453,7 @@ The tower has one **Tower Level** derived from cumulative **Tower XP**.
 - Effects and configured Tower XP apply on completion. One-time upgrades cannot be rebuilt. Repeatable upgrades increase their level and use their configured next cost/duration.
 - Existing timed processes keep their scheduled end clocks; newly completed speed upgrades affect future starts.
 - **Efficiency upgrades** (Sale, Treatment, Torture) each remove **one clock** from their activity's duration. No activity can be reduced below 1 clock.
-- Examples include storage, beds, cells, stations, treatment/sale/Dungeon efficiency, training and Laboratory-tier unlocks, War Room intelligence, and global Attack/Defense bonuses.
+- Examples include storage, beds, cells, stations, treatment/sale/training/Dungeon efficiency, training and Laboratory-tier unlocks, War Room intelligence, and global Attack/Defense bonuses.
 
 ### 8.3 Upgrade Effect Combination
 
