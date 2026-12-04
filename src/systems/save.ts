@@ -5,7 +5,7 @@ import { ensureRaidSnapshot, initializeVillages, missionDef, raidWeekForReport, 
 import { ransomGold } from './dungeon';
 
 export const SAVE_KEY = 'dark-tower-save';
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 type JsonRecord = Record<string, unknown>;
 const record = (value: unknown): value is JsonRecord =>
@@ -155,6 +155,27 @@ function migratePrisonerUpgradeLists(saved: JsonRecord): void {
     }
 }
 
+/**
+ * Real-time saves move to clock turns: time snaps forward to the next clock, walk-back timers are
+ * dropped (their reports stay pending and keep the launch week they imply), and the payday
+ * deadline becomes the locked final spin of the week.
+ */
+function migrateToClockTurns(saved: JsonRecord): void {
+    const clockHours = CONFIG.constants.clockHours;
+    if (nonnegative(saved.hours)) saved.hours = Math.ceil(saved.hours / clockHours - 1e-9) * clockHours;
+    if (!Array.isArray(saved.processes)) return;
+    const reports = new Map(mapEntries(saved.pendingReports) ?? []);
+    for (const process of saved.processes) {
+        if (!record(process) || process.type !== 'walkback' || typeof process.missionId !== 'string') continue;
+        const report = reports.get(process.missionId);
+        if (!record(report) || report.raidWeek !== undefined || !nonnegative(process.startHour) || !nonnegative(process.endHour)) continue;
+        // Walk-back lasted as long as the raid, which recovers the launch week.
+        const launchHour = Math.max(0, process.startHour - (process.endHour - process.startHour));
+        report.raidWeek = Math.floor(launchHour / (24 * CONFIG.constants.weekDays));
+    }
+    saved.processes = saved.processes.filter(process => !(record(process) && process.type === 'walkback'));
+}
+
 /** Uses the same readable map/set representation as the prototype's debug export. */
 export function serializeGame(state: GameState): string {
     return JSON.stringify({ version: SAVE_VERSION, state }, (_key, value: unknown) => {
@@ -181,7 +202,6 @@ function validProcess(value: unknown): boolean {
             && new Set(value.squad).size === value.squad.length && optionalCount(value.raidWeek)
             && (value.defenderRanks === undefined ? optionalCount(value.activeDefenders) : ranks(value.defenderRanks))
             && (value.rewards === undefined || validRewards(value.rewards));
-        case 'walkback': return typeof value.missionId === 'string';
         case 'rest': return typeof value.minionId === 'string';
         case 'treatment': return typeof value.minionId === 'string' && (value.restStartHour === undefined
             || (nonnegative(value.restStartHour) && value.restStartHour >= value.startHour && value.restStartHour <= value.endHour));
@@ -293,6 +313,7 @@ export function deserializeGame(json: string): GameState | null {
         if (version < 5) migrateInterrogationClaims(saved);
         if (version < 6) migrateDungeonCells(saved);
         if (version < 7) migratePrisonerUpgradeLists(saved);
+        if (version < 8) migrateToClockTurns(saved);
 
         const state = new GameState();
         const defaults = Object.entries(state);
@@ -318,20 +339,23 @@ export function deserializeGame(json: string): GameState | null {
                 Object.assign(state, { [key]: value });
             } else if (defaultValue === null) {
                 if (key === 'gameOver' && value !== null && value !== 'bankruptcy') return null;
-                if ((key === 'paydayDueAtHour' || key === 'worldCompletedAtHour') && value !== null && !nonnegative(value)) return null;
-                if (key === 'paydayAnnouncement' && value !== null && (!record(value)
+                if (key === 'worldCompletedAtHour' && value !== null && !nonnegative(value)) return null;
+                if (key === 'lastSectorId' && value !== null && typeof value !== 'string') return null;
+                if (key === 'weekEvent' && value !== null && (!record(value)
+                    || !['emoji', 'title', 'flavor', 'wheelId'].every(field => typeof value[field] === 'string'))) return null;
+                if (key === 'weekAnnouncement' && value !== null && (!record(value)
                     || !['emoji', 'title', 'flavor'].every(field => typeof value[field] === 'string')
                     || (value.rewardMessage !== undefined && typeof value.rewardMessage !== 'string'))) return null;
                 if (key === 'interrogationResult' && value !== null && (!record(value)
                     || typeof value.title !== 'string' || typeof value.message !== 'string'
-                    || typeof value.pausedBeforeClaim !== 'boolean'
                     || (value.upgradeId !== undefined && !upgradeId(value.upgradeId))
                     || (value.gold !== undefined && !count(value.gold)))) return null;
                 Object.assign(state, { [key]: value });
             }
         }
 
-        if (state.speed <= 0 || !strings(state.logLines) || !strings(state.departureNotices)) return null;
+        if (!strings(state.logLines) || !strings(state.departureNotices)) return null;
+        if (!state.spinLog.every(entry => record(entry) && count(entry.clock) && strings(entry.lines))) return null;
         if (!state.minions.every(minion => record(minion) && typeof minion.id === 'string'
             && Number.isInteger(minion.rank) && minion.rank >= 1 && minion.rank <= CONFIG.ranks.length
             && typeof minion.tired === 'boolean' && typeof minion.injured === 'boolean'
@@ -400,7 +424,7 @@ export function deserializeGame(json: string): GameState | null {
         state.processes = state.processes.map(process => process.type === 'raid' ? restoreRaidProcess(process) : process);
         for (const [missionId, report] of state.pendingReports) {
             if (!reserve(missionId, report.squad)) return null;
-            report.raidWeek ??= raidWeekForReport(state, report);
+            report.raidWeek ??= raidWeekForReport(state, report, state.hours);
             report.defendersBefore ??= missionDef(missionId).defenderRanks.length;
             report.defenderLosses ??= report.success ? report.defendersBefore : 0;
             report.defendersRemaining ??= report.defendersBefore - report.defenderLosses;

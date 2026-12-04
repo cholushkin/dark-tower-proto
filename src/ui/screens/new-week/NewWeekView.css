@@ -4,3 +4,8 @@
 .dt-week-recovery{margin:0 auto;max-width:550px;text-align:center;color:#cfbace;font-size:14px;line-height:1.45}
 .dt-week-reward{margin:0 auto;max-width:550px;text-align:center;color:#ffe298;font-size:16px;font-weight:600;line-height:1.45}
 @media(max-width:640px){.dt-week-message{font-size:16px}.dt-payday-notice{gap:11px;padding:12px 10px}.dt-payday-notice__heading{font-size:23px}.dt-payday-notice__icon{font-size:33px}.dt-payday-notice__text{font-size:13px}}
+.dt-week-wheel{border:1px solid #6d4a73;border-radius:10px;background:#2f1a33;padding:10px 14px;margin:2px auto 0;max-width:600px;width:100%;box-sizing:border-box}
+.dt-week-wheel__heading{display:block;font-family:Georgia,serif;color:#ffe298;font-size:16px;margin-bottom:6px;text-align:center}
+.dt-week-wheel__list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.dt-week-wheel__row{display:grid;grid-template-columns:26px 120px 1fr auto;gap:8px;align-items:center;color:#f4d8da;font-size:13px}
+.dt-week-wheel__icon{font-size:18px;text-align:center}.dt-week-wheel__label{font-weight:700}.dt-week-wheel__desc{color:#cfbace}.dt-week-wheel__chance{color:#ffe298}

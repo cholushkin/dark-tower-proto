@@ -1,7 +1,7 @@
 import type { GameEngine } from '../../../engine/GameEngine';
 import type { PrisonCellViewModel, PrisonerViewModel } from '../../components/PrisonCell/PrisonCell.types';
 import { asset } from '../assets';
-import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtClocks, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import type { DungeonAction, DungeonViewModel } from './DungeonViewModel';
 
 const roomImage = asset('rooms/dungeon.webp');
@@ -49,7 +49,7 @@ export function buildDungeonViewModel(engine: GameEngine): DungeonViewModel {
       imageAlt: 'The Dungeon room',
       stats: [
         { id: 'cells', icon: '⛓️', label: 'Cells occupied', value: `${occupied} / ${total}` },
-        { id: 'torture-speed', icon: '⏱️', label: 'Processing speed', value: `${Math.round((1 / state.tortureEfficiencyMultiplier()) * 100)}%`, emphasized: true },
+        { id: 'torture-speed', icon: '⏱️', label: 'Processing time', value: fmtClocks(state.dungeonClocks(1)), emphasized: true },
       ],
     },
     upgrades,

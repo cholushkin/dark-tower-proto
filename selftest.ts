@@ -31,6 +31,8 @@ import type { UpgradeRequirement, UpgradeDef } from "./src/data/types";
 import { deserializeGame, serializeGame, saveGame, loadGame } from "./src/systems/save";
 import { buildWarRoomViewModel, createWarRoomUiState, handleWarRoomAction } from "./src/ui/screens/war-room/WarRoomAdapter";
 import { hasWonGame } from "./src/ui/screens/victory/VictoryAdapter";
+import { clocksToHours } from "./src/systems/clock";
+import { currentWheel } from "./src/systems/wheel";
 
 let passed = 0;
 function check(condition: boolean, message: string): void {
@@ -43,6 +45,15 @@ function findProcess(engine: GameEngine, type: Process["type"]): Process {
     const p = engine.state.processes.find(x => x.type === type);
     if (!p) throw new Error(`expected an active '${type}' process`);
     return p;
+}
+
+const CLOCK = CONFIG.constants.clockHours;
+
+/** Spins on the Quiet sector so random wheel events never interfere with a scenario. */
+function spinQuiet(engine: GameEngine, count = 1): void {
+    for (let i = 0; i < count; i++) {
+        if (!engine.spin({ sectorId: "quiet" })) throw new Error(`spin ${i + 1} of ${count} was blocked: ${engine.spinBlockReason}`);
+    }
 }
 
 console.log("== Dark Tower prototype self-test ==\n");
@@ -90,33 +101,32 @@ console.log("\n[3] Raid lifecycle");
 {
     const engine = new GameEngine();
     const squad = engine.state.minions.map(m => m.id);
-    const duration = missionDef("t1_millbrook").durationHours;
+    const durationClocks = missionDef("t1_millbrook").durationClocks;
 
     check(engine.launchRaid("t1_millbrook", squad), "raid launches with the full starting squad");
     check(engine.state.missionState("t1_millbrook") === "RUNNING", "mission is RUNNING once launched");
     check(!engine.launchRaid("t1_stonebridge", squad), "squad already on a raid cannot launch a second one");
 
     const raidProcess = findProcess(engine, "raid");
-    check(raidProcess.endHour - raidProcess.startHour === duration, "raid timer uses the configured duration");
+    check(raidProcess.endHour - raidProcess.startHour === durationClocks * CLOCK, "raid timer uses the configured clocks");
     engine.state.rng = () => 0;
-    const secondsPerHour = CONFIG.constants.dayLengthRealSeconds / 24;
-    engine.tick((duration - 1) * secondsPerHour);
-    check(engine.state.missionState("t1_millbrook") === "RUNNING", "battle waits for the configured raid time");
-    engine.tick(secondsPerHour);
+    spinQuiet(engine, durationClocks - 1);
+    check(engine.state.missionState("t1_millbrook") === "RUNNING", "battle waits for the configured raid clocks");
+    spinQuiet(engine);
+    check(engine.state.spinLog.at(-1)!.lines.some(line => line.includes("Raid on Millbrook Village")), "the Spin Log reports the finished raid");
 
     check(engine.state.missionState("t1_millbrook") === "COMPLETED_UNCLAIMED", "mission awaits Claim after raid completes");
     const draft = engine.state.pendingReports.get("t1_millbrook")!;
     check(draft !== undefined, "a raid report draft exists");
     check(draft.success && draft.defendersRemaining === 0, "attackers win when every defender is defeated");
-    check(buildRaidReportViewModel(engine, draft.missionId)?.claim.label === 'Teleport to Tower', 'a victory report offers to teleport the squad to the tower');
+    check(buildRaidReportViewModel(engine, draft.missionId)?.claim.label === 'Claim', 'a victory report offers Claim');
     check(squad.every(id => engine.state.findMinion(id)!.activity.type === "raid"), "squad stays reserved until Claim");
 
     const warRoom = createWarRoomUiState();
     const missionPin = () => buildWarRoomViewModel(engine, warRoom).missions.find(pin => pin.id === draft.missionId);
-    engine.tick(duration / 2 * secondsPerHour);
-    const returningPin = missionPin();
-    check(returningPin?.state === 'reportReady' && Math.abs((returningPin.progress ?? 0) - 0.5) < 1e-6,
-        'the map marker shows progress on the return trip');
+    spinQuiet(engine, 4);
+    check(missionPin()?.state === 'reportReady' && engine.state.pendingReports.has(draft.missionId),
+        'the report waits for Claim; there is no walk-back or auto-claim');
     const openedReports: string[] = [];
     const nav = { openRaidReport(id: string) { openedReports.push(id); } };
     handleWarRoomAction(engine, warRoom, { type: 'missionSelected', missionId: draft.missionId }, nav);
@@ -272,7 +282,7 @@ console.log("\n[6] Laboratory upgrades");
     engine.buyUpgrade('res_improved_weapons');
     engine.acquireUpgrade("res_improved_armor");
     engine.buyUpgrade('res_improved_armor');
-    engine.tick(CONFIG.constants.dayLengthRealSeconds / 24 * 6);
+    spinQuiet(engine, 2);
     check(engine.state.purchasedUpgrades.has('res_improved_weapons') && engine.state.purchasedUpgrades.has('res_improved_armor'), 'scheduler completes simultaneous Laboratory upgrades without manual completion');
     check(engine.state.towerXp === 20, 'simultaneous completions each award their own XP');
 }
@@ -309,7 +319,7 @@ console.log("\n[6] Laboratory upgrades");
 
 // Pickup definitions are test fixtures only: shipping reward tables remain unchanged.
 {
-    const definition: UpgradeDef = { id: 'test_pickup_upgrade', room: 'laboratory', name: 'Pickup upgrade', cardText: 'Test effect', description: 'Test', costGold: 20, durationHours: 1,
+    const definition: UpgradeDef = { id: 'test_pickup_upgrade', room: 'laboratory', name: 'Pickup upgrade', cardText: 'Test effect', description: 'Test', costGold: 20, durationClocks: 1,
         availableAtStart: false, requirements: { type: 'flag', flag: 'ready' }, effect: { type: 'minionStat', stat: 'attack', value: 2 }, towerXp: 4 };
     const incremental = { ...CONFIG.incrementalUpgrades[0], id: 'test_pickup_repeatable', availableAtStart: false, requirements: { type: 'flag' as const, flag: 'ready' } };
     CONFIG.upgrades.push(definition);
@@ -448,23 +458,25 @@ console.log("\n[10] Payroll and bankruptcy");
 {
     const engine = new GameEngine();
     engine.state.gold += 100; // starting gold is below the 3-minion weekly salary bill
-    engine.setSpeed(420);
-    engine.tick(1); // 0.4 * 420 * 1 = 168 game hours = exactly 7 days
-    check(engine.state.paydayPending, "payday becomes due after 7 in-game days");
+    spinQuiet(engine, 23);
+    check(!engine.state.paydayPending, "payday is not due before the week's last day");
+    spinQuiet(engine);
+    check(engine.state.paydayPending && engine.state.paydayNotice, "payday becomes due at the Morning of day 7");
+    spinQuiet(engine, 3);
+    check(engine.spinBlockReason !== null && engine.spin() === null && engine.state.clock === 27,
+        "the week's final spin is locked while payroll is unpaid");
+    check(!engine.declareBankruptcy(), "bankruptcy cannot be declared while payroll is affordable");
     check(engine.payPayroll(), "payroll is paid while affordable");
-    check(!engine.state.paydayPending, "payday clears once paid");
-    check(!engine.state.gameOver, "no bankruptcy when payroll is paid in time");
+    check(!engine.state.paydayPending && !engine.state.paydayNotice, "payday clears once paid");
+    spinQuiet(engine);
+    check(engine.state.week === 1 && !engine.state.gameOver, "paying unlocks the spin into the next week");
 
     const broke = new GameEngine();
     broke.state.gold = 0;
-    broke.setSpeed(60);
-    broke.tick(7); // 0.4 * 60 * 7 = 168h (7 days) -> payday due, deadline +24h
-    check(broke.state.paydayPending, "bankrupt-bound game reaches payday due");
-    check(broke.state.paused, "the big payday popup auto-pauses the clock until acknowledged");
-    broke.state.paydayAnnouncement = null; // simulate the player dismissing the popup
-    broke.setPaused(false);
-    broke.tick(1); // +24h -> deadline passes unpaid
-    check(broke.state.gameOver === "bankruptcy", "unpaid payroll at the deadline ends the game in bankruptcy");
+    spinQuiet(broke, 27);
+    check(broke.spin() === null && !broke.state.gameOver, "an unpaid payroll blocks the final spin without ending the game");
+    check(broke.declareBankruptcy() && broke.state.gameOver === "bankruptcy", "declaring bankruptcy ends the game");
+    check(broke.spin() === null && broke.spinBlockReason === "The game is over.", "no spins are possible after bankruptcy");
 }
 
 // --- 10a. Weekly events and rewards ---
@@ -472,27 +484,39 @@ console.log("\n[10a] Weekly rewards");
 {
     const randomWeeks = weeksData.filter(week => week.weekNumber === undefined);
     const kingIndex = randomWeeks.findIndex(week => week.title === 'Week of the King');
-    const state = new GameState(() => (kingIndex + 0.5) / randomWeeks.length);
-    const engine = new GameEngine(state);
-    const realWeekSeconds = CONFIG.constants.dayLengthRealSeconds * CONFIG.constants.weekDays;
     const itemCount = (inventory: GameState, itemId: string) => inventory.stacks
         .filter(stack => stack.itemId === itemId).reduce((total, stack) => total + stack.count, 0);
+    const state = new GameState(() => (kingIndex + 0.5) / randomWeeks.length);
     const initialCrowns = itemCount(state, 'ancient_crown');
+    const engine = new GameEngine(state);
     check(itemCount(state, 'dragon') === 0, 'new games start without a Dragon');
 
-    engine.tick(realWeekSeconds * 2);
+    const first = buildNewWeekViewModel(engine);
+    check(state.week === 0 && first?.title === 'New Week' && !!first.weekName.includes('Week of the First Spin')
+        && first.rewardMessage === undefined && currentWheel(state).id === 'standard',
+        'a new game opens Week 1 with its fixed event, no gift, and the standard wheel');
+    check(first?.sectors?.length === currentWheel(state).sectors.length, "the announcement lists the week's wheel sectors");
+    handleNewWeekAction(engine, { type: 'continueRequested' }, { dismiss() {}, openPayroll() {} });
+    check(buildNewWeekViewModel(engine) === null, 'dismissing the New Week popup leaves nothing pending');
+    const payWeek = () => {
+        spinQuiet(engine, 24);
+        check(buildNewWeekViewModel(engine)?.title === 'Payday', 'the Payday Announcement opens on the last day');
+        handleNewWeekAction(engine, { type: 'continueRequested' }, { dismiss() {}, openPayroll() {} });
+        state.gold += state.weeklySalary();
+        check(engine.payPayroll(), 'paying payroll unlocks the end of the week');
+        spinQuiet(engine, 4);
+    };
+    payWeek();
     const king = buildNewWeekViewModel(engine);
-    check(state.week === 1 && state.paused && !!king?.weekName.includes('Week of the King'),
-        'a large tick stops at the first payday and can draw the Week of the King');
+    check(state.week === 1 && !!king?.weekName.includes('Week of the King'), 'Week 2 can draw the Week of the King');
     check(itemCount(state, 'ancient_crown') === initialCrowns + 1 && !!king?.rewardMessage?.includes('Ancient Crown')
         && itemCount(state, 'dragon') === 0, 'the King grants a crown and announces it at the start of the week');
-    state.gold += state.weeklySalary();
-    check(engine.payPayroll(), 'paying the first payroll lets the game reach Week 3');
+    check(currentWheel(state).id === 'gold', "the week's event picks its wheel");
     handleNewWeekAction(engine, { type: 'continueRequested' }, { dismiss() {}, openPayroll() {} });
 
     state.addItems('wheat_sack', 100);
     check(state.usedSlots() === state.storageSlots(), 'the Storehouse is full before the scheduled reward');
-    engine.tick(realWeekSeconds);
+    payWeek();
     const dragon = buildNewWeekViewModel(engine);
     check(dragon?.weekLabel === 'Week 3' && dragon.weekName.includes('Week of the Dragon')
         && !!dragon.rewardMessage?.includes('Dragon'), 'Week 3 shows the scheduled Dragon event and reward message');
@@ -504,13 +528,14 @@ console.log("\n[10a] Weekly rewards");
         'loading preserves the reward and message without granting a duplicate');
     handleNewWeekAction(restored, { type: 'openPayrollRequested' }, { dismiss() {}, openPayroll() {} });
     const dismissed = new GameEngine(deserializeGame(serializeGame(restored.state))!);
-    check(buildNewWeekViewModel(dismissed) === null && dismissed.state.paydayPending && itemCount(dismissed.state, 'dragon') === 1,
-        'dismissal survives a reload and leaves the salary obligation and gift in place');
+    check(buildNewWeekViewModel(dismissed) === null && itemCount(dismissed.state, 'dragon') === 1 && currentWheel(dismissed.state).id === 'dragon',
+        'dismissal survives a reload and leaves the gift and the week\'s wheel in place');
 
-    dismissed.payPayroll();
-    dismissed.setPaused(false);
     dismissed.state.rng = () => 0;
-    dismissed.tick(realWeekSeconds);
+    spinQuiet(dismissed, 24);
+    dismissed.state.gold += dismissed.state.weeklySalary();
+    dismissed.payPayroll();
+    spinQuiet(dismissed, 4);
     const rat = buildNewWeekViewModel(dismissed);
     check(rat?.weekLabel === 'Week 4' && rat.weekName.includes('Week of the Rat')
         && rat.rewardMessage === undefined && itemCount(dismissed.state, 'dragon') === 1,
@@ -557,7 +582,8 @@ for (const { upgradeId, title, cardText, buildRoom, getBedCount } of [
     state.gold = 1000;
     engine.acquireUpgrade('dg_cell');
     const startingCells = state.dungeonCellCount();
-    for (const [level, price, duration] of [[0, 50, 1], [1, 120, 3], [2, 190, 5]]) {
+    for (const [level, price] of [[0, 50], [1, 120], [2, 190]]) {
+        const duration = clocksToHours(1);
         const gold = state.gold;
         handleDungeonAction(engine, { type: 'upgradeRequested', upgradeId: 'dg_cell' });
         const process = findProcess(engine, 'incrementalUpgrade');
@@ -600,30 +626,28 @@ console.log("\n[12b] Infirmary rest runs alongside treatment");
     const engine = new GameEngine();
     const state = engine.state;
     const patient = state.minions[0];
-    const restHours = CONFIG.constants.restDurationHours;
-    const secondsPerHour = CONFIG.constants.dayLengthRealSeconds / 24;
-    state.hours = 23;
+    state.hours = clocksToHours(1);
     patient.tired = true;
     patient.injured = true;
     assignBeds(state, state.hours);
     const treatment = findProcess(engine, "treatment");
-
-    engine.tick((restHours - 0.5) * secondsPerHour);
-    check(patient.tired && patient.injured, "fatigue and injury are present before the rest timer elapses");
+    check(treatment.endHour - treatment.startHour === clocksToHours(CONFIG.constants.treatmentClocks), "treatment takes the configured clocks");
+    check(patient.tired && patient.injured, "fatigue and injury are present before the rest clock passes");
 
     const restored = deserializeGame(serializeGame(state))!;
     const resumed = new GameEngine(restored);
     const restoredPatient = restored.findMinion(patient.id)!;
-    resumed.tick(0.5 * secondsPerHour);
+    spinQuiet(resumed);
     check(!restoredPatient.tired && restoredPatient.injured && restoredPatient.activity.processId === treatment.id,
-        "Infirmary clears fatigue in the Quarters rest time while treatment continues across a save");
+        "Infirmary clears fatigue after one clock while treatment continues across a save");
     check(!restored.processes.some(process => process.type === 'rest' && process.minionId === patient.id),
         "Infirmary rest uses no Quarters bed");
 
-    resumed.tick((48 - restored.hours) * secondsPerHour);
-    check(restoredPatient.tired, "a later nightfall can make a patient tired again");
-    resumed.tick(restHours * secondsPerHour);
-    check(!restoredPatient.tired && restoredPatient.injured, "new fatigue also clears on the Quarters rest timer");
+    spinQuiet(resumed);
+    check(restoredPatient.tired && restoredPatient.injured, "nightfall makes a patient tired again");
+    spinQuiet(resumed);
+    check(!restoredPatient.tired && !restoredPatient.injured && restoredPatient.activity.type === "idle",
+        "treatment ends after its clocks and clears the remaining fatigue");
 }
 
 // --- 13. Prisoner guarantee: every mission's prisoner-count range has a minimum of at least 1 ---
@@ -636,7 +660,7 @@ console.log("\n[13] Prisoner guarantee");
     initializeVillages(engine.state);
     for (const mission of CONFIG.missions) {
         const draft = resolveRaid(engine.state, {
-            id: "test-raid", type: "raid", startHour: 0, endHour: mission.durationHours, missionId: mission.id, squad, defenderRanks: [],
+            id: "test-raid", type: "raid", startHour: 0, endHour: clocksToHours(mission.durationClocks), missionId: mission.id, squad, defenderRanks: [],
         });
         check(draft.prisonersFound.length >= 1,
             `${mission.id} guarantees at least one prisoner once the capture roll passes`);
@@ -644,42 +668,23 @@ console.log("\n[13] Prisoner guarantee");
     engine.state.rng = Math.random;
 }
 
-// --- 14. Raid walk-back: squad auto-returns (and the report auto-claims) if not teleported back ---
-console.log("\n[14] Raid walk-back: auto-return without manual teleport");
+// --- 14. A finished raid's report waits for Claim; there is no walk-back ---
+console.log("\n[14] Raid report waits for Claim");
 {
     const engine = new GameEngine();
     const squad = engine.state.minions.map(m => m.id);
     check(engine.launchRaid("t1_millbrook", squad), "raid launches");
-    const raidProcess = findProcess(engine, "raid");
-    const raidDuration = raidProcess.endHour - raidProcess.startHour;
     engine.state.rng = () => 0;
-    engine.forceCompleteProcess(raidProcess.id);
-    engine.state.rng = Math.random;
-
-    check(engine.state.missionState("t1_millbrook") === "COMPLETED_UNCLAIMED", "report is pending right after the raid returns");
-    const walkback = findProcess(engine, "walkback");
-    check(Math.abs((walkback.endHour - walkback.startHour) - raidDuration) < 1e-6,
-        "the walk-back timer takes exactly as long as the raid itself");
-
-    const goldBefore = engine.state.gold;
-    engine.forceCompleteProcess(walkback.id);
-    check(!engine.state.pendingReports.has("t1_millbrook"), "the report auto-claims once the walk-back timer elapses");
-    check(engine.state.gold > goldBefore, "auto-claim still credits the discovered gold");
-    check(squad.every(id => engine.state.findMinion(id)!.activity.type !== "raid"),
-        "squad is released from raid reservation after walking home");
-    check(engine.state.everVisitedMissions.has("t1_millbrook"), "mission is marked as visited once a raid resolves");
-}
-
-// --- 15. Raid walk-back: teleporting back cancels the pending walk-home timer ---
-console.log("\n[15] Raid walk-back: teleporting back cancels the walk-home timer");
-{
-    const engine = new GameEngine();
-    const squad = engine.state.minions.map(m => m.id);
-    engine.launchRaid("t1_millbrook", squad);
     engine.forceCompleteProcess(findProcess(engine, "raid").id);
-
-    check(engine.claimReport("t1_millbrook"), "teleport back (Claim) succeeds");
-    check(!engine.state.processes.some(p => p.type === "walkback"), "the walk-back timer is cancelled once teleported back");
+    engine.state.rng = Math.random;
+    check(engine.state.missionState("t1_millbrook") === "COMPLETED_UNCLAIMED", "report is pending right after the raid ends");
+    check(engine.state.processes.length === 0, "no walk-back timer is scheduled");
+    spinQuiet(engine, 8);
+    check(engine.state.pendingReports.has("t1_millbrook") && squad.every(id => engine.state.findMinion(id)!.activity.type === "raid"),
+        "the report and squad wait across spins until the player Claims");
+    const goldBefore = engine.state.gold;
+    check(engine.claimReport("t1_millbrook") && engine.state.gold > goldBefore, "Claim credits the discovered gold");
+    check(engine.state.everVisitedMissions.has("t1_millbrook"), "mission is marked as visited once a raid resolves");
 }
 
 // --- 16. Training Hall: infinite training stations via incremental upgrade ---
@@ -771,7 +776,7 @@ console.log("\n[18] Configured rank stats and minion upgrade modifiers");
             engine.buyUpgrade('res_improved_armor');
             for (const process of state.processes.filter(process => process.type === 'upgrade')) engine.forceCompleteProcess(process.id);
         }
-        check(raid.endHour - raid.startHour === missionDef(id).durationHours, 'a lone higher-rank minion uses the same configured duration');
+        check(raid.endHour - raid.startHour === clocksToHours(missionDef(id).durationClocks), 'a lone higher-rank minion uses the same configured duration');
         engine.forceCompleteProcess(raid.id);
         const firstTurn = state.logLines.find(line => line.includes(' | Turn 1 |'))!;
         check(firstTurn.includes(`${minion.id} → defender_1 for ${upgraded ? 3 : 2}`)
@@ -962,7 +967,7 @@ console.log("\n[20] Enemy intelligence and undefended villages");
     ui.squadSelection = new Set(engine.state.minions.map(m => m.id));
     let model = buildWarRoomViewModel(engine, ui);
     const duration = model.selectedMission!.parameters.find(p => p.id === 'duration')!.value;
-    check(duration === '6.0h', 'mission displays its fixed duration before any intelligence upgrade');
+    check(duration === '1 clock', 'mission displays its fixed duration in clocks before any intelligence upgrade');
     check(model.missions.find(m => m.id === ui.selectedMissionId)!.defendersLabel === undefined, 'unvisited village count starts hidden on map');
     engine.state.everVisitedMissions.add(ui.selectedMissionId);
     model = buildWarRoomViewModel(engine, ui);
@@ -996,7 +1001,7 @@ console.log("\n[21] Failed raids, persistent damage, and recovery");
     engine.forceCompleteProcess(findProcess(engine, 'raid').id);
     const report = state.pendingReports.get(id)!;
     check(!report.success && report.defenderLosses === 1 && report.defendersRemaining === 2, 'defenders win when attackers fall and defenders survive');
-    check(buildRaidReportViewModel(engine, id)?.claim.label === 'Teleport to Tower', 'a defeat report offers to teleport the squad to the tower');
+    check(buildRaidReportViewModel(engine, id)?.claim.label === 'Claim', 'a defeat report also offers Claim');
     check(state.villageState(id).activeDefenderRanks.join(',') === '4,4', 'only the surviving defender ranks persist in village state');
     check(JSON.stringify(state.villageState(id).rewards) === stock, 'failed raids do not consume or reroll weekly stock');
     check(report.goldFound === 0 && report.crystalsFound === 0 && report.lootCopies.length === 0 && report.prisonersFound.length === 0, 'defeat reserves no village rewards');
@@ -1047,7 +1052,7 @@ console.log("\n[23] Weekly recovery isolates running raids and frozen reports");
     for (const success of [true, false]) {
         const engine = new GameEngine();
         const state = engine.state;
-        state.hours = weekHours - 1;
+        state.hours = weekHours - CLOCK;
         state.rng = () => 0;
         const id = 't1_millbrook';
         const squad = state.minions.map(m => m.id);
@@ -1059,8 +1064,9 @@ console.log("\n[23] Weekly recovery isolates running raids and frozen reports");
         state.villageState('t1_stonebridge').rewards.gold = 999999;
         engine.launchRaid(id, squad);
         const raid = findProcess(engine, 'raid') as RaidProcess;
+        raid.endHour += CLOCK; // keep the raid running across the weekly boundary
         const oldSnapshot = JSON.stringify(raid);
-        engine.tick(CONFIG.constants.dayLengthRealSeconds / 24);
+        spinQuiet(engine);
         check(state.week === 1 && state.villageState(id).week === 1, 'engine resets villages at the exact weekly boundary');
         check(JSON.stringify(raid) === oldSnapshot && squad.every(m => state.findMinion(m)!.activity.type === 'raid'), 'weekly reset preserves running raid and squad reservation');
         check(state.villageState('t1_stonebridge').activeDefenderRanks.join(',') === missionDef('t1_stonebridge').defenderRanks.join(','), 'weekly recovery restores the full ranked garrison');
@@ -1076,6 +1082,8 @@ console.log("\n[23] Weekly recovery isolates running raids and frozen reports");
         const legacyReportSave = JSON.parse(serializeGame(state)).state;
         delete legacyReportSave.villages;
         delete legacyReportSave.pendingReports[id].raidWeek;
+        legacyReportSave.processes.push({ id: 'walkback_900', type: 'walkback', missionId: id,
+            startHour: raid.endHour, endHour: raid.endHour + (raid.endHour - raid.startHour) });
         const migratedReport = deserializeGame(JSON.stringify(legacyReportSave))!;
         check(migratedReport.pendingReports.get(id)!.raidWeek === 0, 'legacy cross-week report recovers launch week from walkback duration');
         const migratedVillage = JSON.stringify(migratedReport.villageState(id));
@@ -1091,17 +1099,17 @@ console.log("\n[23] Weekly recovery isolates running raids and frozen reports");
     }
     const engine = new GameEngine();
     const state = engine.state;
-    state.hours = weekHours - 1;
+    state.hours = weekHours - CLOCK;
     state.rng = () => 0;
     engine.launchRaid('t1_millbrook', state.minions.map(m => m.id));
     engine.forceCompleteProcess(findProcess(engine, 'raid').id);
     const frozen = JSON.stringify(state.pendingReports.get('t1_millbrook'));
-    engine.tick(CONFIG.constants.dayLengthRealSeconds / 24);
+    spinQuiet(engine);
     check(JSON.stringify(state.pendingReports.get('t1_millbrook')) === frozen, 'weekly reset does not alter an already generated report');
     check(state.missionState('t1_millbrook') === 'COMPLETED_UNCLAIMED', 'old unclaimed report still prevents a duplicate village raid');
     const fresh = JSON.stringify(state.villageState('t1_millbrook'));
-    engine.forceCompleteProcess(findProcess(engine, 'walkback').id);
-    check(JSON.stringify(state.villageState('t1_millbrook')) === fresh, 'old report auto-claim also preserves new weekly village state');
+    engine.claimReport('t1_millbrook');
+    check(JSON.stringify(state.villageState('t1_millbrook')) === fresh, 'claiming an old report preserves the new weekly village state');
 }
 
 console.log("\n[24] Save compatibility and permanent world completion");
@@ -1175,11 +1183,14 @@ console.log("\n[25] Enabled mission groups and saved world selection");
     const groupCount = new Set(CONFIG.missions.filter(m => m.enabled).map(m => m.groupId)).size;
     check(missions.length === groupCount && new Set(missions.map(m => m.groupId)).size === groupCount
         && missions.every(m => m.enabled), "the world contains one enabled mission per populated group");
-    const differentRoll = new GameState(() => 0.99);
-    check(differentRoll.activeMissions().some(m => !state.selectedMissionIds.has(m.id)), "different rolls choose different later missions");
-    const skipped = CONFIG.missions.find(m => m.enabled && !state.selectedMissionIds.has(m.id))!;
-    state.unlockedTiers.add(skipped.tier);
-    check(!engine.launchRaid(skipped.id, [state.minions[0].id]) && !state.villages.has(skipped.id), "unselected missions cannot launch or generate rewards");
+    // Only meaningful while some group offers alternates; the current world has one mission per group.
+    const skipped = CONFIG.missions.find(m => m.enabled && !state.selectedMissionIds.has(m.id));
+    if (skipped) {
+        const differentRoll = new GameState(() => 0.99);
+        check(differentRoll.activeMissions().some(m => !state.selectedMissionIds.has(m.id)), "different rolls choose different later missions");
+        state.unlockedTiers.add(skipped.tier);
+        check(!engine.launchRaid(skipped.id, [state.minions[0].id]) && !state.villages.has(skipped.id), "unselected missions cannot launch or generate rewards");
+    }
     check(!engine.launchRaid("t1_duskhollow", [state.minions[0].id]), "disabled missions cannot launch");
     const restored = deserializeGame(serializeGame(state))!;
     restored.hours += CONFIG.constants.weekDays * 24;
@@ -1285,7 +1296,7 @@ console.log("\n[27] Regular prisoner outcomes and save migration");
         assignCells(engine.state, 0);
         const processing = new GameEngine(deserializeGame(serializeGame(engine.state))!);
         processing.state.rng = () => roll;
-        processing.tick(30 * CONFIG.constants.dayLengthRealSeconds / 24);
+        spinQuiet(processing, processing.state.dungeonClocks(2));
         check(processing.state.prisoners[0].outcome?.type === expected && processing.state.minions.length === pop, 'scheduler prepares the configured outcome without consuming the prisoner');
         const ready = new GameEngine(deserializeGame(serializeGame(processing.state))!);
         const id = ready.state.prisoners[0].id;
@@ -1353,7 +1364,6 @@ console.log("\n[28] Discovery fallback, capacity, and ransom");
     check(!duplicate.claimInterrogation(second), 'an unread result cannot be overwritten by another Claim');
     const roundtrip = new GameEngine(deserializeGame(serializeGame(duplicate.state))!);
     check(buildInterrogationResultViewModel(roundtrip)?.reward?.name === 'Improved Weapons', 'unread popup result survives reload');
-    check(roundtrip.state.interrogationResult?.pausedBeforeClaim === false, 'unread result remembers the prior pause state across reload');
     roundtrip.dismissInterrogationResult();
     roundtrip.state.rng = () => { throw new Error('Duplicate fallback must not reroll'); };
     check(roundtrip.claimInterrogation(second) && roundtrip.state.minions.length === pop + 1
@@ -1437,7 +1447,7 @@ console.log("\n[29] Dungeon cell upgrade save migration");
         && !resumed.buyIncremental('dg_cell'), 'in-flight cell construction retains its original timer and blocks another purchase');
     resumed.forceCompleteProcess(process.id);
     check(resumed.state.incrementalLevel('dg_cell') === 2 && resumed.state.towerXp === 10
-        && nextCost('dg_cell', 2) === 190 && nextDuration('dg_cell', 2) === 5,
+        && nextCost('dg_cell', 2) === 190 && nextDuration('dg_cell', 2) === clocksToHours(1),
         'legacy construction grants its original XP and advances the repeatable cost curve');
 
     legacy.state.purchasedUpgrades.push('dg_cell_2');
@@ -1445,6 +1455,81 @@ console.log("\n[29] Dungeon cell upgrade save migration");
     const bothBuilt = deserializeGame(JSON.stringify(legacy))!;
     check(bothBuilt.incrementalLevel('dg_cell') === 2 && bothBuilt.dungeonCellCount() === CONFIG.startingBalance.dungeonCells + 2,
         'both old cell purchases contribute to capacity');
+}
+
+console.log("\n[30] Wheel of Fortune: spins, sectors, Spin Log, and migration");
+{
+    const engine = new GameEngine(new GameState(() => 0));
+    const state = engine.state;
+    check(state.clock === 0 && state.spinLog.length === 0, 'a new game starts at the first clock with an empty Spin Log');
+    const result = engine.spin()!;
+    check(result.sector.id === currentWheel(state).sectors[0].id && result.sectorIndex === 0 && state.lastSectorId === result.sector.id,
+        'a spin lands a sector by weight and remembers it for the wheel');
+    check(state.clock === 1 && state.spinLog.length === 1 && state.spinLog[0].clock === 1, 'each spin advances exactly one clock and adds one log block');
+    spinQuiet(engine, 2);
+    check(state.spinLog.at(-1)!.lines.some(line => line.includes('Nightfall')) && state.minions.every(m => m.tired),
+        'entering the Night clock applies nightfall and logs it');
+    check(state.processes.filter(p => p.type === 'rest').length === 3, 'tired minions take beds after nightfall in the same spin');
+    spinQuiet(engine);
+    check(state.minions.every(m => !m.tired) && state.spinLog.at(-1)!.lines.some(line => line.includes('finished resting')),
+        'one clock of rest through the Night clears fatigue by Morning');
+
+    const sectorEngine = (wheelId: string) => {
+        const e = new GameEngine(new GameState(() => 0));
+        e.state.weekEvent = { ...e.state.weekEvent!, wheelId };
+        return e;
+    };
+    const gold = sectorEngine('standard');
+    const goldBefore = gold.state.gold;
+    gold.spin({ sectorId: 'tribute' });
+    check(gold.state.gold === goldBefore + 30 && gold.state.spinLog.at(-1)!.lines.at(-1)!.includes('+30 Gold'), 'Tribute pays Gold and logs it');
+    const hurt = sectorEngine('standard');
+    hurt.spin({ sectorId: 'accident' });
+    check(hurt.state.minions.filter(m => m.injured).length === 1 && hurt.state.processes.some(p => p.type === 'treatment'),
+        'Accident injures one idle minion, who goes straight to the Infirmary');
+    const rest = sectorEngine('standard');
+    for (const minion of rest.state.minions) minion.tired = true;
+    rest.state.processes = [];
+    const freeBeds = rest.state.bedCount();
+    rest.state.minions.push({ id: 'minion_extra', rank: 1, tired: true, injured: false, activity: { type: 'idle' }, waitingSince: 0 });
+    rest.spin({ sectorId: 'restful_hour' });
+    check(rest.state.minions.filter(m => m.activity.type === 'idle').every(m => !m.tired)
+        && rest.state.processes.filter(p => p.type === 'rest').length === freeBeds,
+        'Restful Hour clears fatigue from minions still waiting for a bed');
+    const reinforce = sectorEngine('standard');
+    const garrison = () => reinforce.state.activeMissions().filter(m => m.tier === 1)
+        .reduce((total, m) => total + reinforce.state.villageState(m.id).activeDefenderRanks.length, 0);
+    const before = garrison();
+    reinforce.spin({ sectorId: 'reinforcements' });
+    check(garrison() === before + 1, 'Reinforcements adds one defender to a raidable village');
+    const thieves = sectorEngine('gold');
+    thieves.state.gold = 1000;
+    thieves.spin({ sectorId: 'thieves' });
+    check(thieves.state.gold === 940, 'Thieves takes 10% of Gold up to its cap');
+    const haste = sectorEngine('dragon');
+    for (const tier of CONFIG.worldTiers) haste.state.unlockedTiers.add(tier.tier);
+    const far = haste.state.activeMissions().find(m => m.durationClocks === 2)!;
+    check(haste.launchRaid(far.id, [haste.state.minions[0].id]), 'a far raid launches');
+    const farRaid = findProcess(haste, 'raid');
+    check(farRaid.endHour - farRaid.startHour === clocksToHours(2), 'far raids take two clocks');
+    haste.spin({ sectorId: 'tailwind' });
+    check(farRaid.endHour === haste.state.hours + CLOCK, 'Tailwind cannot finish a raid sooner than the next spin');
+
+    const roundtrip = deserializeGame(serializeGame(state))!;
+    check(roundtrip.spinLog.length === state.spinLog.length && roundtrip.clock === state.clock && roundtrip.weekEvent?.title === state.weekEvent?.title,
+        'the Spin Log, clock, and weekly event survive a reload');
+
+    const legacy = JSON.parse(serializeGame(new GameEngine(new GameState(() => 0)).state));
+    legacy.version = 7;
+    legacy.state.hours = 31.5;
+    delete legacy.state.weekEvent;
+    delete legacy.state.weekAnnouncement;
+    delete legacy.state.spinLog;
+    legacy.state.processes = [{ id: 'walkback_77', type: 'walkback', startHour: 30, endHour: 36, missionId: 't1_millbrook' }];
+    const migrated = deserializeGame(JSON.stringify(legacy))!;
+    check(migrated.hours === 36 && migrated.processes.length === 0, 'old saves snap forward to the next clock and drop walk-back timers');
+    const loaded = new GameEngine(migrated);
+    check(loaded.state.weekEvent !== null && loaded.state.weekAnnouncement === null, 'loading an old save picks a wheel without a duplicate New Week popup');
 }
 
 console.log(`\n== All ${passed} checks passed ==`);

@@ -1,0 +1,174 @@
+/* View-only styles; all selectors are namespaced with ww- to avoid collisions. Reads the common theme tokens. */
+.ww-widget, .ww-widget *, .ww-log, .ww-log * { box-sizing: border-box; }
+.ww-widget {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 140px 1fr 66px;
+  grid-template-areas:
+    "wheel info lever"
+    "wheel clocks clocks";
+  align-items: center;
+  gap: 10px 10px;
+  padding: 12px 12px 12px 12px;
+  background: linear-gradient(180deg, #5a2d4f 0%, #3f1d39 100%);
+  border: 3px solid #7d3f6c;
+  border-radius: var(--dt-radius-lg);
+  box-shadow: inset 0 0 0 2px #2a1226, 0 3px 0 #1d0c1a;
+  color: var(--dt-ink);
+  font-family: var(--dt-font);
+  user-select: none;
+}
+
+/* Wheel */
+.ww-wheel { grid-area: wheel; position: relative; width: 140px; height: 140px; }
+.ww-wheel-svg { display: block; width: 140px; height: 140px; overflow: visible; }
+.ww-rim { fill: #2a1226; stroke: var(--dt-accent); stroke-width: 2.5; }
+.ww-rotor {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  transition: transform 1.5s cubic-bezier(.12, .78, .18, 1);
+}
+.ww-rotor text { pointer-events: none; }
+.ww-dividers line { stroke: #2a1226; stroke-width: .9; }
+.ww-hub { fill: var(--dt-accent); stroke: #8a5a14; stroke-width: 1.5; }
+.ww-pointer {
+  position: absolute;
+  top: -8px; left: 50%;
+  transform: translateX(-50%);
+  width: 0; height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 20px solid var(--dt-accent);
+  filter: drop-shadow(0 1px 0 #5c3a0c);
+}
+
+/* Week, day, clocks */
+.ww-info {
+  grid-area: info;
+  align-self: stretch;
+  justify-content: center;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 0 10px;
+  border-left: 2px solid #7d3f6c;
+}
+.ww-week { display: flex; align-items: center; gap: 5px; font-weight: 800; font-size: 22px; letter-spacing: .5px; color: var(--dt-ink); text-transform: uppercase; }
+.ww-week svg { width: 24px; height: 24px; fill: none; stroke: var(--dt-accent); stroke-width: 2; stroke-linecap: round; }
+.ww-day {
+  width: 100%;
+  padding: 4px 6px;
+  text-align: center;
+  background: linear-gradient(180deg, #fbefd2, #e9d2a3);
+  color: #3d2112;
+  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 0 #8a5a33;
+}
+.ww-clocks { grid-area: clocks; align-self: end; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ww-clock {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 1px 4px;
+  background: #2a1226;
+  border: 2px solid #8a5a7c;
+  border-radius: 7px;
+  color: var(--dt-muted);
+}
+.ww-clock.is-active { background: var(--dt-accent); border-color: var(--dt-accent-strong); color: var(--dt-accent-ink); }
+.ww-clock-icon { font-size: 20px; line-height: 1; }
+.ww-clock-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .2px; }
+
+/* Lever + Spin */
+.ww-lever {
+  grid-area: lever;
+  align-self: stretch;
+  position: relative;
+  min-height: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 3px 4px;
+  background: #2a1226;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px #6b3460;
+}
+.ww-lever-arm {
+  position: absolute;
+  top: 12px; left: 50%;
+  width: 7px; height: 30px;
+  margin-left: -3.5px;
+  background: linear-gradient(90deg, #b58a3a, #f5d27a, #b58a3a);
+  border-radius: 3px;
+  transform-origin: 50% 100%;
+}
+.ww-lever-knob {
+  position: absolute;
+  top: -9px; left: 50%;
+  width: 18px; height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff2b8, var(--dt-accent) 55%, #9b6a18);
+}
+.ww-widget.is-pulling .ww-lever-arm { animation: ww-pull 600ms ease-in-out; }
+@keyframes ww-pull {
+  0% { transform: scaleY(1); }
+  40% { transform: scaleY(-.35); }
+  100% { transform: scaleY(1); }
+}
+.ww-spin {
+  position: relative;
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 2px solid #8a5a14;
+  border-radius: 7px;
+  background: linear-gradient(180deg, var(--dt-accent-strong), var(--dt-accent));
+  color: var(--dt-accent-ink);
+  font: 900 16px var(--dt-font);
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  box-shadow: 0 2px 0 #6b4410;
+}
+.ww-spin:hover:not(:disabled) { filter: brightness(1.08); }
+.ww-spin:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #6b4410; }
+.ww-spin:disabled { filter: grayscale(.7) brightness(.75); }
+.ww-widget.is-spinning .ww-spin:disabled { filter: none; }
+
+/* Spin Log */
+.ww-log {
+  width: 100%;
+  height: 190px;
+  margin-top: 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  background: var(--dt-surface);
+  border: 2px solid var(--dt-stroke);
+  border-radius: var(--dt-radius);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.ww-log-entry { padding: 5px 0; border-top: 1px solid rgba(255, 255, 255, .06); }
+.ww-log-entry:first-child { border-top: 0; }
+.ww-log-entry h3 { margin: 0 0 2px; font-size: 12px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; opacity: .85; }
+.ww-log-entry p { margin: 0; }
+/* Two colors alternate by in-game day. */
+.ww-log-entry--tone0 { color: #f3e3c3; }
+.ww-log-entry--tone1 { color: #c9b6ec; }
+.ww-log-empty { margin: 0; color: var(--dt-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ww-rotor { transition-duration: .3s; }
+  .ww-widget.is-pulling .ww-lever-arm { animation: none; }
+}

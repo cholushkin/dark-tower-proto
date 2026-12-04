@@ -1,7 +1,9 @@
 import { CONFIG } from "../data/config";
 import type { WeekDef } from "../data/types";
 import weeksData from "../data/weeks.json";
+import { DEFAULT_WHEEL_ID } from "../data/wheels";
 import type { GameState } from "../model/GameState";
+import { clocksToHours } from "./clock";
 import { markWaitingIfIdle } from "./recovery";
 
 const weeks: readonly WeekDef[] = weeksData;
@@ -19,36 +21,48 @@ export function nightfall(state: GameState, now: number): void {
     state.log("Nightfall. All minions grow tired.");
 }
 
-export function checkDepartures(state: GameState, now: number): void {
-    const departing = state.minions.filter(m =>
-        m.waitingSince !== null && now - m.waitingSince > CONFIG.constants.bedEvictionHours);
-    if (departing.length === 0) return;
+/** Removes minions who waited too long for a bed and returns one notice per departure. */
+export function checkDepartures(state: GameState, now: number): string[] {
+    const limit = clocksToHours(CONFIG.constants.bedEvictionClocks);
+    const departing = state.minions.filter(m => m.waitingSince !== null && now - m.waitingSince > limit + 1e-9);
+    if (departing.length === 0) return [];
 
     state.minions = state.minions.filter(m => !departing.includes(m));
-    for (const minion of departing) {
-        const notice = `A Rank ${minion.rank} minion left the tower after too long without a bed.`;
+    const notices = departing.map(minion => `A Rank ${minion.rank} minion left the tower after too long without a bed.`);
+    for (const notice of notices) {
         state.departureNotices.push(notice);
         state.log(notice);
     }
+    return notices;
 }
 
-export function triggerPaydayDue(state: GameState, now: number): void {
-    state.paydayPending = true;
-    state.paydayDueAtHour = now + CONFIG.constants.paydayWindowHours;
-    const { emoji, title, flavor, reward } = weeks.find(week => week.weekNumber === state.week + 1)
-        ?? randomWeeks[Math.floor(state.rng() * randomWeeks.length)];
+/**
+ * Picks the current week's event, which also decides the week's wheel. Loaded games that predate
+ * weekly wheels pass `announce: false` so they get a wheel without a duplicate gift or popup.
+ */
+export function startWeek(state: GameState, { announce }: { announce: boolean }): void {
+    const { emoji, title, flavor, reward, wheelId } = weeks.find(week => week.weekNumber === state.week + 1)
+        ?? randomWeeks[Math.min(randomWeeks.length - 1, Math.floor(state.rng() * randomWeeks.length))];
+    state.weekEvent = { emoji, title, flavor, wheelId: wheelId ?? DEFAULT_WHEEL_ID };
+    state.lastSectorId = null;
+    if (!announce) return;
     const rewardMessage = reward && state.addItems(reward.itemId, reward.count, { allowOverflow: true }) === 0
         ? reward.message : undefined;
-    state.paydayAnnouncement = { emoji, title, flavor, rewardMessage };
-    state.paused = true;
-    state.log(`Payday has arrived. The Dark Lord awaits payment. ${emoji} ${title} — ${flavor}`);
+    state.weekAnnouncement = { emoji, title, flavor, rewardMessage };
+    state.log(`Week ${state.week + 1} begins: ${emoji} ${title} — ${flavor}`);
     if (rewardMessage) state.log(rewardMessage);
 }
 
-export function checkBankruptcy(state: GameState, now: number): void {
-    if (state.gameOver) return;
-    if (state.paydayPending && state.paydayDueAtHour !== null && now >= state.paydayDueAtHour) {
-        state.gameOver = "bankruptcy";
-        state.log("GAME OVER — Bankruptcy. The weekly payroll went unpaid.");
-    }
+export function triggerPaydayDue(state: GameState): void {
+    state.paydayPending = true;
+    state.paydayNotice = true;
+    state.log("Payday has arrived. Pay all salaries before the week's final spin.");
+}
+
+/** Only an unpayable outstanding payroll can be declared; it ends the game permanently. */
+export function declareBankruptcy(state: GameState): boolean {
+    if (state.gameOver || !state.paydayPending || state.gold >= state.weeklySalary()) return false;
+    state.gameOver = "bankruptcy";
+    state.log("GAME OVER — Bankruptcy. The weekly payroll went unpaid.");
+    return true;
 }

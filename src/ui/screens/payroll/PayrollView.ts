@@ -23,6 +23,9 @@ export function mountPayrollView(
       statRow({ id: 'gold', icon: '🪙', label: 'Current Gold', value: current.currentGoldText }),
       statRow({ id: 'upkeep', icon: '⌛', label: 'Weekly Upkeep', value: current.upkeepText, tone: 'negative' }),
     );
+    if (current.spinsLeftText) {
+      frame.body.append(statRow({ id: 'spins', icon: '🎡', label: 'Before the final spin', value: current.spinsLeftText }));
+    }
 
     if (current.groups.length) {
       const groups = element('ul', 'dt-salary-groups');
@@ -42,6 +45,11 @@ export function mountPayrollView(
     const pay = actionButton('Pay All', 'gold', () => onAction({ type: 'payAllRequested' }), !current.canPayAll, '🪙');
     if (current.disabledReason) pay.title = current.disabledReason;
     frame.footer.append(pay);
+    if (current.canDeclareBankruptcy) {
+      const bankrupt = actionButton('Declare Bankruptcy', 'outline', () => onAction({ type: 'declareBankruptcyRequested' }), false, '☠');
+      bankrupt.title = 'Give up the tower. This ends the game.';
+      frame.footer.append(bankrupt);
+    }
     host.replaceChildren(frame.root);
   }
 

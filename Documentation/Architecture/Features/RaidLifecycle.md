@@ -13,11 +13,10 @@ This flow spans `world.ts`, `raidReport.ts`, `dungeon.ts`, `recovery.ts`, `econo
    snapshots village week, defender ranks, and reward stock.
 3. `GameEngine.completeRaid()` calls `resolveRaid()`, which builds the units, calls `simulateBattle()`,
    applies current-week village changes, and creates a `RaidReportDraft`. The engine moves the
-   mission from `missionRunningProcess` to `pendingReports` with its squad still reserved.
-4. The engine creates the existing `walkback` process with the raid's duration. The player can
-   Claim manually, or `completeWalkback()` calls the same `claimReport()` path automatically.
-5. `claimReport()` applies the report's rewards and minion conditions, records permanent
-   completion and tier unlocks, and removes the report and walkback. The engine then reruns
+   mission from `missionRunningProcess` to `pendingReports` with its squad still reserved. The
+   raid's clocks already include the trip home; there is no walk-back timer or automatic Claim.
+4. `claimReport()` applies the report's rewards and minion conditions, records permanent
+   completion and tier unlocks, and removes the report. The engine then reruns
    bed/cell assignment. Report removal makes repeated Claim harmless.
 
 ## Weekly recovery and snapshot ownership
@@ -37,8 +36,8 @@ hit's source, target, and damage, followed by the Health change and defeat statu
 Opening the browser developer console before a raid makes the full sequence easy to inspect.
 
 `battle.ts` also captures the starting roster, hits, and end-of-round health for the pending
-report. `ui/screens/battle-visualization/` plays that recording above the raid report while App
-keeps the report's pause in effect. Older reports without a recording remain claimable.
+report. `ui/screens/battle-visualization/` plays that recording above the raid report; the open
+popup blocks spinning until it closes. Older reports without a recording remain claimable.
 
 The report groups rewards by item type. Claim passes all found items through `GameState.addItems()`
 and sorts prisoners for `admitPrisoner()`. See design §6.1–6.2 for intake rules.

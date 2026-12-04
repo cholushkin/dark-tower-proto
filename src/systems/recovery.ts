@@ -1,6 +1,7 @@
 import { CONFIG } from "../data/config";
 import type { GameState } from "../model/GameState";
 import type { Minion, RestProcess, TreatmentProcess } from "../model/types";
+import { clocksToHours } from "./clock";
 
 export function markWaitingIfIdle(state: GameState, minion: Minion, now: number): void {
     if (minion.activity.type === "idle" && (minion.tired || minion.injured) && minion.waitingSince === null) {
@@ -24,7 +25,7 @@ export function assignBeds(state: GameState, now: number): void {
         .sort((a, b) => (a.waitingSince ?? now) - (b.waitingSince ?? now));
     for (const minion of injuredWaiting) {
         if (freeTreatment <= 0) break;
-        const duration = CONFIG.constants.treatmentDurationHours * state.treatmentEfficiencyMultiplier();
+        const duration = clocksToHours(state.treatmentClocks());
         const process: TreatmentProcess = {
             id: state.genId("treat"), type: "treatment",
             startHour: now, endHour: now + duration, minionId: minion.id,
@@ -41,7 +42,7 @@ export function assignBeds(state: GameState, now: number): void {
         .sort((a, b) => (a.waitingSince ?? now) - (b.waitingSince ?? now));
     for (const minion of tiredWaiting) {
         if (freeBeds <= 0) break;
-        const duration = CONFIG.constants.restDurationHours;
+        const duration = clocksToHours(CONFIG.constants.restClocks);
         const process: RestProcess = {
             id: state.genId("rest"), type: "rest",
             startHour: now, endHour: now + duration, minionId: minion.id,
@@ -64,7 +65,7 @@ export function completeRest(state: GameState, process: RestProcess, now: number
 export function completeTreatmentRestUpTo(state: GameState, now: number): void {
     for (const process of state.processes) {
         if (process.type !== "treatment") continue;
-        const restEndHour = (process.restStartHour ?? process.startHour) + CONFIG.constants.restDurationHours;
+        const restEndHour = (process.restStartHour ?? process.startHour) + clocksToHours(CONFIG.constants.restClocks);
         if (restEndHour > now + 1e-9) continue;
         const minion = state.findMinion(process.minionId);
         if (minion?.activity.type === "treatment" && minion.activity.processId === process.id) {

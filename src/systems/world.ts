@@ -3,6 +3,7 @@ import type { MissionDef } from "../data/types";
 import type { GameState } from "../model/GameState";
 import type { RaidProcess, RaidReportDraft, VillageRewards, VillageState } from "../model/types";
 import { simulateBattle } from "./battle";
+import { clocksToHours } from "./clock";
 
 export function missionDef(missionId: string): MissionDef {
     return CONFIG.missions.find(m => m.id === missionId)!;
@@ -104,12 +105,8 @@ export function updateMissionProgression(state: GameState, now: number): void {
     if (state.hasCompletedWorld()) state.worldCompletedAtHour ??= now;
 }
 
-export function raidWeekForReport(state: GameState, report: RaidReportDraft, now = state.hours): number {
-    if (report.raidWeek !== undefined) return report.raidWeek;
-    const walkback = state.processes.find(p => p.type === "walkback" && p.missionId === report.missionId);
-    // Walkback duration equals raid duration, allowing older saves to recover the launch time.
-    const launchHour = walkback ? Math.max(0, walkback.startHour - (walkback.endHour - walkback.startHour)) : now;
-    return Math.floor(launchHour / (24 * CONFIG.constants.weekDays));
+export function raidWeekForReport(_state: GameState, report: RaidReportDraft, now: number): number {
+    return report.raidWeek ?? Math.floor(now / (24 * CONFIG.constants.weekDays));
 }
 
 export function canLaunchRaid(state: GameState, missionId: string, squad: string[]): boolean {
@@ -139,7 +136,7 @@ export function launchRaid(state: GameState, missionId: string, squad: string[],
     const village = state.villageState(missionId);
     const process: RaidProcess = {
         id: state.genId("raid"), type: "raid",
-        startHour: now, endHour: now + mission.durationHours, missionId, squad: [...squad],
+        startHour: now, endHour: now + clocksToHours(mission.durationClocks), missionId, squad: [...squad],
         raidWeek: village.week, defenderRanks: [...village.activeDefenderRanks], rewards: copyRewards(village.rewards),
     };
     state.processes.push(process);

@@ -17,13 +17,13 @@ before clearing stored progress and reloading.
 ## 1. Module map and dependency direction
 
 ```
-src/data/        config.ts, types.ts, weeks.json      (static content — the "what")
+src/data/        config.ts, types.ts, weeks.json, wheels.ts (static content — the "what")
       ↓
 src/model/       GameState.ts, types.ts                (runtime state — the "current")
       ↓
-src/systems/     dungeon.ts, world.ts, recovery.ts...  (pure rule functions — the "how it changes")
+src/systems/     clock.ts, wheel.ts, dungeon.ts...     (pure rule functions — the "how it changes")
       ↓
-src/engine/      GameEngine.ts, Clock.ts               (orchestration — "when it changes")
+src/engine/      GameEngine.ts                         (orchestration — "when it changes")
       ↓
 src/ui/          shell/, screens/*/, components/        (presentation — "what the player sees/does")
 ```
@@ -53,7 +53,7 @@ All runtime state lives in one class, `GameState` (`src/model/GameState.ts`). It
   `hours`, `purchasedUpgrades`, `incrementalLevels`, `acquiredUpgrades`, `progressionFlags`, `unlockedTiers`,
   `pendingReports`, etc. (`GameState.ts:12-54`).
 - Derived read-only getters/methods computed from those fields plus `CONFIG`, e.g. `bedCount()`,
-  `storageSlots()`, `saleEfficiencyMultiplier()`, `effectiveAttack()`, `towerLevel()`
+  `storageSlots()`, `saleClocks()`, `effectiveAttack()`, `towerLevel()`
   (`GameState.ts:91-227`). Nothing caches these — they recompute from `purchasedUpgrades` /
   `incrementalLevels` every call, so there is no derived-state invalidation
   to get wrong.
@@ -72,25 +72,17 @@ argument, e.g. `canLaunchRaid` in `WarRoomAdapter.ts`).
 
 `GameEngine` (`src/engine/GameEngine.ts`) wraps one `GameState` and has two responsibilities:
 
-**a. Advancing time.** `tick(realDeltaSeconds)` converts real seconds to in-game hours via
-`realSecondsToGameHours` (`Clock.ts:4-7`, "1 real minute = 1 in-game day" scaled by `state.speed`)
-and calls `advance(deltaHours)`. `advance()` (`GameEngine.ts:38-53`) steps forward **one day
-boundary at a time**, not straight to the target: for each step it completes every process whose
-`endHour` falls within the step, sets `state.hours`, runs auto-assignment (beds/cells), and — if
-the step landed exactly on a day boundary — runs `onDayBoundary()` (nightfall → payday check →
-departure check, in that fixed order, `GameEngine.ts:55-62`) and auto-assignment again. A
-`guard++ < 100000` loop counter prevents a runaway loop if `deltaHours` is unexpectedly huge.
-
-This day-stepping order is an implementation choice for something `DarkTowerGameDesign.md` §12
-explicitly lists as unresolved ("Scheduler tie-breaking: specify order when payday deadlines, raid
-completion/Claim, upgrade completion, nightfall, bed eligibility, and minion condition changes
-coincide"). See [`../Features/GameClockAndScheduler.md`](Features/GameClockAndScheduler.md) for the
-full walk-through and [`../Decisions/prototype-defaults-log.md`](../Decisions/prototype-defaults-log.md)
-for why this isn't treated as a final answer to that open question.
+**a. Advancing time.** Time moves only through `spin()`: one spin advances exactly one clock
+(6 internal hours), completes every process due by then, runs the clock's boundary hooks (nightfall,
+week start, payday), lands one Wheel of Fortune sector, and appends a Spin Log entry. The full
+order is in [`Features/GameClockAndScheduler.md`](Features/GameClockAndScheduler.md). Part of that
+order is an implementation choice for something `DarkTowerGameDesign.md` §12 lists as unresolved
+(same-clock completion order); see
+[`../Decisions/prototype-defaults-log.md`](../Decisions/prototype-defaults-log.md).
 
 **b. Dispatching process completions and exposing the action API.** Every timed activity (raid,
-rest, treatment, training, sale, room upgrade, incremental upgrade, dungeon processing,
-walkback) is a `Process` (`model/types.ts:33-106`) with a `startHour`/`endHour`. `GameEngine`'s
+rest, treatment, training, sale, room upgrade, incremental upgrade, dungeon processing) is a
+`Process` (`model/types.ts:33-106`) with a `startHour`/`endHour`. `GameEngine`'s
 `dispatchCompletion()` (`GameEngine.ts:79-92`) is a switch over `Process.type` that calls into the
 matching `systems/*` completion function. This switch is the one place that knows about every
 system — see [`ImprovementPlan.md`](ImprovementPlan.md) for the cost of that.
@@ -138,7 +130,7 @@ describes collectible unlocks, serializable conditions, and UI/engine validation
 
 ```
 src/ui/
-├── shell/        AppShell, TimeWidget, RoomNav, PayrollButton, DebugPanel  — app chrome, mounted once
+├── shell/        AppShell, WheelWidget, RoomNav, PayrollButton, DebugPanel — app chrome, mounted once
 ├── components/   AssignmentPicker, BedSlot, ItemComponent, MinionComponent,
 │                 MissionPin, PopupFrame, PrisonCell, RoomOverviewCard,
 │                 TagFilterBar, TrainingStation, UpgradeCard, ItemTile      — reusable "dumb" view widgets
@@ -165,12 +157,11 @@ Each screen follows the same **View / ViewModel / Adapter** triad (e.g.
 
 `App.ts` (391 lines) owns one `GameEngine`, mounts the shell once, and on navigation
 (`navigate()`, `App.ts:167-218`) tears down the previous screen's view and mounts the new one by
-calling its `mount<Room>View` + `build<Room>ViewModel` + `handle<Room>Action`. A `requestAnimationFrame`
-loop (`App.ts:143-156`) calls `engine.tick()` every frame for smooth time integration, but UI
-`refresh()` (rebuilding every visible ViewModel and pushing `setModel`) is throttled to a fixed
-~150 ms interval (`REFRESH_INTERVAL_SECONDS`, `App.ts:66`) — documented in `App.ts`'s own class
-comment as a deliberate fix for popups/buttons losing their click target mid-click if rebuilt every
-frame. Popups (Payroll/RaidReport/NewWeek/GameOver/Victory) are not screens: they share one overlay
+calling its `mount<Room>View` + `build<Room>ViewModel` + `handle<Room>Action`. There is no
+animation-frame loop: time moves only on a spin, and `refresh()` (rebuilding every visible
+ViewModel and pushing `setModel`) runs after actions and on a 500 ms interval
+(`REFRESH_INTERVAL_SECONDS`). The interval stays coarse on purpose so popups and buttons don't lose
+their click target mid-click. Popups (Payroll/RaidReport/NewWeek/GameOver/Victory) are not screens: they share one overlay
 slot (`showOverlay`/`hideOverlay`, `App.ts:220-228`) and are opened by five near-identical
 open/close method pairs — see [`ImprovementPlan.md`](ImprovementPlan.md) for the duplication this
 causes.
@@ -186,14 +177,16 @@ tunable values: ranks, items, missions, world tiers, upgrades, incremental upgra
 training transitions, starting balance/items, and global constants (`data/types.ts:154-167` defines
 the `GameConfig` shape). Adding a mission, item, or upgrade is a pure data edit to this file; no
 code changes are required unless the new content needs a new `UpgradeEffect`/`Process` type.
-`src/data/weeks.json` holds the flavor "Week of…" messages (`lifecycle.ts:2,30`).
+`src/data/weeks.json` holds the weekly events (flavor, gifts, and `wheelId`); `src/data/wheels.ts`
+holds the Wheel of Fortune definitions.
 
 ## 7. Testing
 
 `selftest.ts` (root) is a headless, browser-free test run via `npm run selftest` (`tsx selftest.ts`).
 It exercises engine/system behavior and selected Adapter/ViewModel output, including raid
 snapshots, retries, defender/minion recovery, concurrent raids, week-boundary claims, and save
-migration. It uses scheduler ticks and force-completion with deterministic `state.rng` fixtures.
+migration. It uses spins (with forced sectors where needed) and force-completion with deterministic
+`state.rng` fixtures.
 There is no DOM/layout verification or separate test framework; browser checks remain required
 for visible UI changes.
 
@@ -219,32 +212,12 @@ These are implementation facts, not recommendations to change either side. Where
 `DarkTowerGameDesign.md` already tracks a divergence as an Open Design Decision (§12), it's noted
 as such rather than repeated as new information.
 
-- **Clock turns and Wheel of Fortune (design v0.8, not implemented).** The design doc now makes
-  the game turn-based: time moves only by spinning the Wheel of Fortune, one 6-hour clock per spin,
-  with all durations in whole clocks, payday due on the week's last day, and no raid walk-back.
-  The code still runs the real-time clock described in this document and in
-  [`Features/GameClockAndScheduler.md`](Features/GameClockAndScheduler.md). Until it's implemented,
-  every hour-based duration, the 24-hour payday window, and the walk-back below diverge from the
-  design doc.
-
 - **Dungeon population cap.** The prototype refuses recruitment once `minions.length >= bedCount()`
   (`dungeon.ts:60-61`). `DarkTowerGameDesign.md` §12 already lists this as an unresolved,
   not-yet-adopted rule — no new divergence here, just confirming the code matches what the design
   doc says the prototype does.
-- **Dev-only pause/speed controls.** The design doc (§2) says the final game has "no ordinary pause
-  or game-speed controls" outside specific blocking popups; the prototype's `TimeWidget` and
-  `DebugPanel` add manual pause/speed/force-complete for development convenience
-  (`src/ui/shell/TimeWidget.ts`, `src/ui/shell/DebugPanel.ts`). Already called out as dev-only in
-  the prototype's own prior documentation; carried forward here, not a new finding.
-- **Raid walk-back / auto-claim (not in the design doc at all).** `GameEngine.completeRaid()`
-  (`GameEngine.ts:94-106`) schedules a `walkback` process equal in duration to the raid itself; if
-  the player hasn't opened Raid Report and pressed Claim by the time it fires,
-  `completeWalkback()` (`GameEngine.ts:108-113`) auto-calls `claimReport()` on the player's behalf
-  (selftest scenarios 14–15 exercise this). `DarkTowerGameDesign.md` §6 describes Claim as a
-  player-initiated action and says nothing about an automatic fallback. This is a genuine,
-  previously-undocumented implementation decision with no design-doc counterpart — flagged here and
-  in [`../Decisions/prototype-defaults-log.md`](../Decisions/prototype-defaults-log.md) rather than
-  resolved in either direction.
+- **Dev-only debug tools.** The `DebugPanel` adds force-complete, "Spin ×4", and other shortcuts
+  for development convenience (`src/ui/shell/DebugPanel.ts`); they are not part of the design.
 - **World Map layout.** Already documented in `DarkTowerGameDesign.md` §5.1 as a deliberate
   "presentation simplification" (grouped sections instead of literal concentric rings); the
   prototype in fact renders mission pins on literal concentric rings per world tier

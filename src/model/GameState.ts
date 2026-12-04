@@ -9,6 +9,9 @@ import type {
     RaidReportDraft,
     VillageState,
     InterrogationResult,
+    SpinLogEntry,
+    WeekAnnouncement,
+    WeekEvent,
 } from "./types";
 
 export function pickMissionIds(rng: () => number, preferredIds: readonly string[] = []): Set<string> {
@@ -32,9 +35,8 @@ export function pickMissionIds(rng: () => number, preferredIds: readonly string[
 }
 
 export class GameState {
+    /** Internal game time; always a whole number of clocks once a game is running. */
     hours = 0;
-    speed = 1;
-    paused = false;
     rng: () => number;
 
     gold = CONFIG.startingBalance.gold;
@@ -73,9 +75,15 @@ export class GameState {
     worldCompletedAtHour: number | null = null;
 
     paydayPending = false;
-    paydayDueAtHour: number | null = null;
-    /** Set when payday becomes due; cleared once the player dismisses the big payday popup. */
-    paydayAnnouncement: { emoji: string; title: string; flavor: string; rewardMessage?: string } | null = null;
+    /** Set when payday becomes due; cleared once the player dismisses the Payday Announcement. */
+    paydayNotice = false;
+
+    /** The current week's event; it decides the week's Wheel of Fortune. */
+    weekEvent: WeekEvent | null = null;
+    /** Set at the start of each week; cleared once the player dismisses the New Week popup. */
+    weekAnnouncement: WeekAnnouncement | null = null;
+    spinLog: SpinLogEntry[] = [];
+    lastSectorId: string | null = null;
 
     gameOver: "bankruptcy" | null = null;
 
@@ -123,6 +131,11 @@ export class GameState {
         return Math.floor(this.hours / 24);
     }
 
+    /** Absolute number of clocks elapsed since the start of the game. */
+    get clock(): number {
+        return Math.floor(this.hours / CONFIG.constants.clockHours + 1e-9);
+    }
+
     get week(): number {
         return Math.floor(this.day / CONFIG.constants.weekDays);
     }
@@ -139,15 +152,6 @@ export class GameState {
         return total;
     }
 
-    private productEffect(pick: (e: UpgradeEffect) => number | null): number {
-        let total = 1;
-        for (const u of CONFIG.upgrades) {
-            if (!this.purchasedUpgrades.has(u.id)) continue;
-            const v = pick(u.effect);
-            if (v !== null) total *= v;
-        }
-        return total;
-    }
 
     storageSlots(): number {
         return CONFIG.startingBalance.storageSlots + this.sumEffect(e => (e.type === "storageSlots" ? e.amount : null));
@@ -190,16 +194,18 @@ export class GameState {
         return CONFIG.startingBalance.dungeonCells + this.sumIncrementalEffect("dungeonCell");
     }
 
-    saleEfficiencyMultiplier(): number {
-        return this.productEffect(e => (e.type === "saleEfficiency" ? e.multiplier : null));
+    /** Efficiency upgrades remove whole clocks; no activity drops below one clock. */
+    saleClocks(): number {
+        return Math.max(1, CONFIG.constants.saleClocks - this.sumEffect(e => (e.type === "saleEfficiency" ? e.clocks : null)));
     }
 
-    treatmentEfficiencyMultiplier(): number {
-        return this.productEffect(e => (e.type === "treatmentEfficiency" ? e.multiplier : null));
+    treatmentClocks(): number {
+        return Math.max(1, CONFIG.constants.treatmentClocks - this.sumEffect(e => (e.type === "treatmentEfficiency" ? e.clocks : null)));
     }
 
-    tortureEfficiencyMultiplier(): number {
-        return this.productEffect(e => (e.type === "tortureEfficiency" ? e.multiplier : null));
+    dungeonClocks(rank: number): number {
+        const base = CONFIG.constants.dungeonClocks + (rank >= CONFIG.constants.dungeonHighRank ? 1 : 0);
+        return Math.max(1, base - this.sumEffect(e => (e.type === "tortureEfficiency" ? e.clocks : null)));
     }
 
     enemyIntelLevel(): number {

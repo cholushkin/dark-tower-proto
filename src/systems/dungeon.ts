@@ -4,6 +4,7 @@ import type { GameState } from "../model/GameState";
 import type { DungeonProcess, PrisonerFallbackOutcome, PrisonerOutcome } from "../model/types";
 import { creditGold } from "./economy";
 import { markWaitingIfIdle } from "./recovery";
+import { clocksToHours } from "./clock";
 
 export function freeCells(state: GameState): number {
     return Math.max(0, state.dungeonCellCount() - state.prisoners.length);
@@ -18,8 +19,7 @@ export function admitPrisoner(state: GameState, definition: PrisonerDef): boolea
 export function assignCells(state: GameState, now: number): void {
     for (const prisoner of state.prisoners) {
         if (prisoner.processId !== null || prisoner.outcome) continue;
-        const duration = CONFIG.constants.dungeonBaseDurationHours *
-            (1 + 0.15 * (prisoner.rank - 1)) * state.tortureEfficiencyMultiplier();
+        const duration = clocksToHours(state.dungeonClocks(prisoner.rank));
         const process: DungeonProcess = {
             id: state.genId("dungeon"), type: "dungeon",
             startHour: now, endHour: now + duration, prisonerId: prisoner.id, rank: prisoner.rank,
@@ -111,7 +111,7 @@ export function claimInterrogation(state: GameState, prisonerId: string, now: nu
         message = `A Rank ${prisoner.rank} prisoner died during interrogation.`;
     }
     state.prisoners = state.prisoners.filter(p => p.id !== prisonerId);
-    state.interrogationResult = { title, message, upgradeId: outcome.type === 'upgrade' ? outcome.upgradeId : undefined, gold, pausedBeforeClaim: state.paused };
+    state.interrogationResult = { title, message, upgradeId: outcome.type === 'upgrade' ? outcome.upgradeId : undefined, gold };
     state.log(message);
     return true;
 }

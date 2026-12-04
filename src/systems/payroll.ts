@@ -5,7 +5,6 @@ export function payAll(state: GameState): boolean {
     if (state.gold < total) return false;
     state.gold -= total;
     state.paydayPending = false;
-    state.paydayDueAtHour = null;
     state.log(`Payroll paid: ${total} gold for ${state.minions.length} minions.`);
     return true;
 }

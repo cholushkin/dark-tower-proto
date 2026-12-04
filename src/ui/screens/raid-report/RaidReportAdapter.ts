@@ -4,7 +4,7 @@ import type { GameEngine } from '../../../engine/GameEngine';
 import { discoveredCounts } from '../../../systems/raidReport';
 import { missionDef } from '../../../systems/world';
 import type { MinionComponentViewModel, MinionConditionDisplay } from '../../components/MinionComponent/MinionComponent.types';
-import { fmtHours, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather } from '../shared';
+import { fmtClocks, fmtHours, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import { buildBattleVisualizationViewModel } from '../battle-visualization/BattleVisualizationAdapter';
 import type { BattleVisualizationViewModel } from '../battle-visualization/BattleVisualizationViewModel';
@@ -93,7 +93,7 @@ export function buildRaidReportViewModel(engine: GameEngine, missionId: string):
       weatherLabel: missionWeather(mission).label,
       result: draft.success ? 'victory' : 'defeat',
       resultLabel: draft.success ? 'Victory!' : 'Defeat',
-      elapsedLabel: fmtHours(draft.durationHours ?? mission.durationHours),
+      elapsedLabel: draft.durationHours !== undefined ? fmtHours(draft.durationHours) : fmtClocks(mission.durationClocks),
       squadLabel: `${draft.squad.length} minion${draft.squad.length === 1 ? '' : 's'}`,
     },
     defenderResultLabel,
@@ -106,9 +106,9 @@ export function buildRaidReportViewModel(engine: GameEngine, missionId: string):
     loot,
     prisoners,
     minions,
-    claim: { label: 'Teleport to Tower', canClaim: true },
+    claim: { label: 'Claim', canClaim: true },
     canViewBattle: draft.battleReplay !== undefined,
-    pauseLabel: 'Time is paused while viewing this report',
+    pauseLabel: 'Time only moves when you spin the Wheel of Fortune',
   };
 }
 

@@ -13,11 +13,11 @@
 | `src/systems/recovery.ts` | Assigns recruited minions to recovery/treatment. |
 | `src/systems/save.ts` | Prisoner reward, fallback and popup validation. Version 7 migrates single upgrade rewards into lists across prisoners, villages, raids, and reports. |
 | `src/ui/screens/dungeon/*`, `src/ui/components/PrisonCell/*` | Timer and Claim button. |
-| `src/ui/screens/interrogation-result/*` | Result popup adapter and view; `App.ts` owns modal lifecycle and pause. |
+| `src/ui/screens/interrogation-result/*` | Result popup adapter and view; `App.ts` owns the modal lifecycle. |
 
 ## State owned
 
-`GameState.prisoners` contains captured definitions, a processing ID while running, and frozen `PrisonerOutcome` / `fallbackOutcome` choices when ready. `interrogationResult` holds an unread popup result and the prior pause state until the engine dismiss action clears it. `revealedLocations` tracks secret IDs without changing mission selection. All persist in local saves. Upgrade rewards feed `GameState.acquiredUpgrades`; see [Upgrades](../Features/Upgrades.md).
+`GameState.prisoners` contains captured definitions, a processing ID while running, and frozen `PrisonerOutcome` / `fallbackOutcome` choices when ready. `interrogationResult` holds an unread popup result until the engine dismiss action clears it. `revealedLocations` tracks secret IDs without changing mission selection. All persist in local saves. Upgrade rewards feed `GameState.acquiredUpgrades`; see [Upgrades](../Features/Upgrades.md).
 
 ## Notes for agents
 

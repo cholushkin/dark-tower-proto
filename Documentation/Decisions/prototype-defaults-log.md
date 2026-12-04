@@ -116,8 +116,9 @@ with one implementation-only mechanic discovered during the architecture audit.
 - **Decision** Store versioned whole-game JSON in browser local storage. Restore Maps and Sets,
   default omitted village fields, and preserve generated report rewards and recorded injuries.
   Migrate older defender counts by taking that many ranks from the start of the configured list.
-  Keep scheduled raid timers already in flight. Infer a missing report week from its walkback
-  process when available and use the saved week otherwise. Resume at the saved game time.
+  Keep scheduled raid timers already in flight. Resume at the saved game time. Saves from before
+  clock turns (version 8) snap forward to the next whole clock, take a missing report week from
+  its old walk-back timer, then drop walk-back timers; their reports wait for a manual Claim.
   For saves without a mission roster, prefer pending or running raids and then completed missions
   when picking eligible candidates. Allow excluded raids already in progress to finish and be claimed.
 - **Status:** prototype default. Reject malformed and unsupported future saves; browser storage
@@ -132,8 +133,8 @@ with one implementation-only mechanic discovered during the architecture audit.
   fires, the engine auto-claims it on their behalf so the squad and rewards aren't stuck
   indefinitely (`GameEngine.ts` `completeRaid`/`completeWalkback`).
 - **Status:** **superseded** by design v0.8 §5.3: a raid's clocks include the trip home, there is no
-  walk-back, and the squad stays reserved until the player Claims. Code still has the walk-back and
-  auto-claim until the clock model is implemented.
+  walk-back, and the squad stays reserved until the player Claims. Removed from the code with the
+  clock model.
 
 ### Clock turns and Wheel of Fortune
 
@@ -149,5 +150,11 @@ with one implementation-only mechanic discovered during the architecture audit.
   with two text colors alternating by in-game day.
 - **Prototype defaults (not user decisions):** the per-spin resolution order in design §2.2 beyond
   "event after completions"; one clock = 6 in-game hours for presentation; New Week and Payday
-  announcements split into two popups.
-- **Status:** design adopted, **not implemented**. Open items are in design §12.
+  announcements split into two popups. Converting existing content: raids in world tiers 1–2 take
+  1 clock and tiers 3–4 take 2; room upgrades of 5 hours or less take 1 clock and longer ones 2;
+  incremental upgrades take 1 clock. Wheel contents (`src/data/wheels.ts`): a standard wheel plus
+  dragon, gold, and grim variants picked by weekly event; Week 1 is a fixed "Week of the First
+  Spin" event with no gift so the starting inventory stays predictable. The Spin Log keeps the
+  last 300 spins. The wheel animates for about 1.6 s and the newest log block appears when it
+  lands. The Debug Panel's "Spin ×4" and forcing a sector are debug/test-only.
+- **Status:** implemented as a prototype default. Open items are in design §12.

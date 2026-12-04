@@ -1,6 +1,7 @@
 import { CONFIG } from '../../../data/config';
 import type { GameEngine } from '../../../engine/GameEngine';
 import type { GameState } from '../../../model/GameState';
+import { clocksPerWeek } from '../../../systems/clock';
 import type { PayrollAction, PayrollViewModel } from './PayrollViewModel';
 
 const goldFormat = new Intl.NumberFormat('en-US');
@@ -38,7 +39,15 @@ export function buildPayrollViewModel(engine: GameEngine): PayrollViewModel {
     })),
     canPayAll,
     disabledReason: canPayAll ? undefined : 'Not enough gold to pay everyone.',
+    spinsLeftText: state.paydayPending ? spinsLeftLabel(state) : undefined,
+    canDeclareBankruptcy: state.paydayPending && !canPayAll && !state.gameOver,
   };
+}
+
+/** Free spins left before the week's final, locked spin. */
+function spinsLeftLabel(state: GameState): string {
+  const left = Math.max(0, clocksPerWeek() - (state.clock % clocksPerWeek()) - 1);
+  return `${left} spin${left === 1 ? '' : 's'}`;
 }
 
 export interface PayrollNav {
@@ -52,6 +61,9 @@ export function handlePayrollAction(engine: GameEngine, action: PayrollAction, n
       return;
     case 'payAllRequested':
       if (engine.payPayroll()) nav.close();
+      return;
+    case 'declareBankruptcyRequested':
+      if (engine.declareBankruptcy()) nav.close();
       return;
   }
 }

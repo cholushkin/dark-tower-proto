@@ -31,8 +31,7 @@ availability from these records rather than storing a redundant enum.
   and availability. Weather and art describe the location.
 - Defender counts appear on map pins. Enemy Intelligence adds the active rank breakdown to the
   planning panel. Permanent completion indicators remain independent of availability.
-- Pending raid reports replace the map flag with a return marker. It shows the walk-back timer
-  and opens the same report as the planning panel's View Report button.
+- Pending raid reports replace the map flag with a return marker. It opens the same report as the planning panel's View Report button.
 - `missionDef()` and `canLaunchRaid()` are read-only queries. Mutations go through engine actions
   or system functions.
 - The War Room displays `CONFIG.startingWorldId`. Mission IDs are unique across the registry.

@@ -11,7 +11,7 @@ export interface AppShellViewModel {
 export type AppShellAction = Readonly<{ type: 'back' }>;
 export type AppShellActionHandler = (action: AppShellAction) => void;
 
-/** Mount points the controller fills with its own widgets (TimeWidget, PayrollButton, DebugPanel, screen view). */
+/** Mount points the controller fills with its own widgets (WheelWidget, PayrollButton, DebugPanel, screen view). */
 export interface AppShellSlots {
   readonly leftColumn: HTMLElement;
   readonly content: HTMLElement;

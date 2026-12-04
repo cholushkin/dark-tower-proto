@@ -10,6 +10,9 @@ export interface PayrollViewModel {
   groups: readonly PayrollGroupViewModel[];
   canPayAll: boolean;
   disabledReason?: string;
+  /** Present while payroll is due, e.g. "3 spins left before the final spin". */
+  spinsLeftText?: string;
+  canDeclareBankruptcy: boolean;
 }
 
-export type PayrollAction = { type: 'payAllRequested' } | { type: 'closeRequested' };
+export type PayrollAction = { type: 'payAllRequested' } | { type: 'closeRequested' } | { type: 'declareBankruptcyRequested' };

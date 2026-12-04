@@ -10,9 +10,13 @@ import type { UpgradeCardViewModel } from '../components/UpgradeCard/UpgradeCard
 import { asset } from './assets';
 
 /** Adapter-side formatting helpers shared by screen adapters. Views never see raw hours/numbers. */
-export function fmtHours(h: number): string {
-  if (h < 1) return `${Math.round(h * 60)}m`;
-  return `${h.toFixed(1)}h`;
+export function fmtClocks(clocks: number): string {
+  return `${clocks} clock${clocks === 1 ? '' : 's'}`;
+}
+
+/** Formats an internal-hour span as whole clocks, rounding a partial clock up. */
+export function fmtHours(hours: number): string {
+  return fmtClocks(Math.max(0, Math.ceil(hours / CONFIG.constants.clockHours - 1e-9)));
 }
 
 export function pct(v: number): string {
@@ -41,7 +45,7 @@ export function buildFixedUpgradeViewModels(
       progress: process ? Math.min(1, Math.max(0, (state.hours - process.startHour) / (process.endHour - process.startHour))) : undefined,
       remainingLabel: process ? fmtHours(Math.max(0, process.endHour - state.hours)) : undefined,
       completed,
-      buttonLabel: process ? 'Upgrade' : `Upgrade · 🪙 ${def.costGold} · ⏳ ${fmtHours(def.durationHours)}`,
+      buttonLabel: process ? 'Upgrade' : `Upgrade · 🪙 ${def.costGold} · ⏳ ${fmtClocks(def.durationClocks)}`,
       canUpgrade: !completed && disabledReason === undefined,
       disabledReason,
     };

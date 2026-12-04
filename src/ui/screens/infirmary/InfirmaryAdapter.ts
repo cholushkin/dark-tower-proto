@@ -2,7 +2,7 @@ import { buildMinionCard } from '../../minionCard';
 import type { GameEngine } from '../../../engine/GameEngine';
 import type { MinionConditionDisplay } from '../../components/MinionComponent/MinionComponent.types';
 import { asset } from '../assets';
-import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtClocks, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { InfirmaryAction, InfirmaryViewModel } from './InfirmaryViewModel';
 
@@ -52,7 +52,7 @@ export function buildInfirmaryViewModel(engine: GameEngine): InfirmaryViewModel 
       imageAlt: 'The Infirmary room',
       stats: [
         { id: 'beds', icon: '💗', label: 'Beds occupied', value: `${occupied} / ${total}` },
-        { id: 'efficiency', icon: '⏱️', label: 'Treatment speed', value: `${Math.round((1 / state.treatmentEfficiencyMultiplier()) * 100)}%`, emphasized: true },
+        { id: 'efficiency', icon: '⏱️', label: 'Treatment time', value: fmtClocks(state.treatmentClocks()), emphasized: true },
       ],
     },
     upgrades,

@@ -6,7 +6,7 @@ import { canTrain, transitionFor } from '../../../systems/trainingHall';
 import type { AssignmentCandidateViewModel } from '../../components/AssignmentPicker/AssignmentPicker.types';
 import type { TrainingOccupantViewModel, TrainingStationViewModel } from '../../components/TrainingStation/TrainingStation.types';
 import { asset } from '../assets';
-import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, buildIncrementalUpgradeViewModel, fmtClocks, fmtHours, incrementalUpgradeDefs, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { TrainingHallAction, TrainingHallViewModel } from './TrainingHallViewModel';
 
@@ -91,7 +91,7 @@ export function buildTrainingHallViewModel(engine: GameEngine, ui: TrainingHallU
         portrait: portraitFor(m.id),
         detail: nextRankDef ? `${rankDef.name} → ${nextRankDef.name}` : rankDef.name,
         costLabel: transition ? `${transition.costGold}g` : '—',
-        durationLabel: transition ? fmtHours(transition.durationHours) : '—',
+        durationLabel: transition ? fmtClocks(transition.durationClocks) : '—',
         selectable: !disabledReason,
         disabledReason,
       };

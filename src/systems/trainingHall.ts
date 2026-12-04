@@ -3,6 +3,7 @@ import type { GameState } from "../model/GameState";
 import type { TrainingProcess } from "../model/types";
 import { canAfford, spend } from "./economy";
 import { markWaitingIfIdle } from "./recovery";
+import { clocksToHours } from "./clock";
 
 function occupiedStations(state: GameState): number {
     return state.processes.filter(p => p.type === "training").length;
@@ -46,7 +47,7 @@ export function startTraining(state: GameState, minionId: string, now: number): 
     spend(state, transition.costGold);
     const process: TrainingProcess = {
         id: state.genId("train"), type: "training",
-        startHour: now, endHour: now + transition.durationHours,
+        startHour: now, endHour: now + clocksToHours(transition.durationClocks),
         minionId, fromRank: transition.fromRank, toRank: transition.toRank,
     };
     state.processes.push(process);

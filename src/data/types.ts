@@ -32,20 +32,20 @@ export interface TrainingTransitionDef {
     fromRank: number;
     toRank: number;
     costGold: number;
-    durationHours: number;
+    durationClocks: number;
 }
 
 export type UpgradeEffect =
     | { type: "storageSlots"; amount: number }
-    | { type: "saleEfficiency"; multiplier: number }
+    | { type: "saleEfficiency"; clocks: number }
     | { type: "bed" }
     | { type: "treatmentBed" }
-    | { type: "treatmentEfficiency"; multiplier: number }
+    | { type: "treatmentEfficiency"; clocks: number }
     | { type: "trainingUnlock"; fromRank: number }
     | { type: "instantKill"; chance: number; chancePerRank: number }
     | { type: "laboratoryTier"; tier: number }
     | { type: "minionStat"; stat: "attack" | "defense"; value: number }
-    | { type: "tortureEfficiency"; multiplier: number }
+    | { type: "tortureEfficiency"; clocks: number }
     | { type: "enemyIntel"; level: number }
     | { type: "lootIntel"; level: number };
 
@@ -68,7 +68,7 @@ export interface UpgradeDef {
     description: string;
     costGold: number;
     costCrystals?: number;
-    durationHours: number;
+    durationClocks: number;
     requirements: UpgradeRequirement;
     /** Defaults to false; upgrades must be acquired before construction. */
     availableAtStart?: boolean;
@@ -78,7 +78,7 @@ export interface UpgradeDef {
 
 export type IncrementalUpgradeEffect = { type: "bed" } | { type: "treatmentBed" } | { type: "trainingStation" } | { type: "dungeonCell" };
 
-/** An infinite, repeatable upgrade with a price and build time based on its completed level. */
+/** An infinite, repeatable upgrade whose price depends on its completed level. */
 export type IncrementalUpgradeDef = {
     requirements?: UpgradeRequirement;
     availableAtStart?: boolean;
@@ -88,8 +88,7 @@ export type IncrementalUpgradeDef = {
     cardText: string;
     description: string;
     baseCostGold: number;
-    baseDurationHours: number;
-    durationStepHours: number;
+    durationClocks: number;
     effect: IncrementalUpgradeEffect;
     towerXp: number;
 } & (
@@ -139,7 +138,8 @@ export interface MissionDef {
     groupId: string;
     /** One rank per defender, restored at each weekly recovery. */
     defenderRanks: number[];
-    durationHours: number;
+    /** 1 for near villages, 2 for far ones. Includes the trip home. */
+    durationClocks: number;
     rewardGoldRange: [number, number];
     rewardCrystalsRange: [number, number];
     loot: MissionLootDef[];
@@ -174,19 +174,54 @@ export interface WeekDef {
     /** One-based calendar week. Unscheduled entries can be drawn at other paydays. */
     weekNumber?: number;
     reward?: { itemId: string; count: number; message: string };
+    /** Wheel of Fortune used for this week; defaults to the standard wheel. */
+    wheelId?: string;
+}
+
+export type WheelSectorEffect =
+    | { type: "quiet" }
+    | { type: "gold"; amount: number }
+    | { type: "crystals"; amount: number }
+    | { type: "item"; itemId: string; count: number }
+    | { type: "loseGold"; fraction: number; max: number }
+    | { type: "restIdle" }
+    | { type: "injureRandom" }
+    | { type: "reinforce"; rank: number }
+    | { type: "dragon" }
+    | { type: "hasteRaids" };
+
+export type WheelSectorKind = "reward" | "minion" | "world" | "quiet";
+
+export interface WheelSectorDef {
+    id: string;
+    label: string;
+    icon: string;
+    kind: WheelSectorKind;
+    /** Relative chance within its wheel. */
+    weight: number;
+    /** Plain-language effect shown when inspecting the wheel. */
+    description: string;
+    effect: WheelSectorEffect;
+}
+
+export interface WheelDef {
+    id: string;
+    sectors: WheelSectorDef[];
 }
 
 export interface Constants {
-    dayLengthRealSeconds: number;
+    /** Presentation length of one clock; four clocks make a day. */
+    clockHours: number;
+    clocksPerDay: number;
     weekDays: number;
-    restDurationHours: number;
-    treatmentDurationHours: number;
-    bedEvictionHours: number;
-    paydayWindowHours: number;
+    restClocks: number;
+    treatmentClocks: number;
+    bedEvictionClocks: number;
     instantSaleFraction: number;
-    saleBaseHours: number;
-    saleHoursPerCopy: number;
-    dungeonBaseDurationHours: number;
+    saleClocks: number;
+    dungeonClocks: number;
+    /** Prisoners at or above this rank need one more processing clock. */
+    dungeonHighRank: number;
     recruitedInjuredChance: number;
     prisonerDeathChance: number;
     prisonerRansomGoldPerRank: number;
@@ -207,4 +242,5 @@ export interface GameConfig {
     startingBalance: StartingBalance;
     startingItems: StartingItemDef[];
     constants: Constants;
+    wheels: WheelDef[];
 }

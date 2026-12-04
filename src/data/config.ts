@@ -1,6 +1,7 @@
 import type { GameConfig, WorldDef } from "./types";
 import { UPGRADES, INCREMENTAL_UPGRADES } from "./upgrades";
 import { WORLD_1A } from "./worlds/world-1A";
+import { WHEELS } from "./wheels";
 
 const WORLDS: WorldDef[] = [WORLD_1A];
 
@@ -59,10 +60,10 @@ export const CONFIG: GameConfig = {
     incrementalUpgrades: INCREMENTAL_UPGRADES,
 
     trainingTransitions: [
-        { fromRank: 1, toRank: 2, costGold: 50, durationHours: 4 },
-        { fromRank: 2, toRank: 3, costGold: 120, durationHours: 8 },
-        { fromRank: 3, toRank: 4, costGold: 260, durationHours: 14 },
-        { fromRank: 4, toRank: 5, costGold: 500, durationHours: 22 },
+        { fromRank: 1, toRank: 2, costGold: 50, durationClocks: 1 },
+        { fromRank: 2, toRank: 3, costGold: 120, durationClocks: 2 },
+        { fromRank: 3, toRank: 4, costGold: 260, durationClocks: 3 },
+        { fromRank: 4, toRank: 5, costGold: 500, durationClocks: 4 },
     ],
 
     towerXpThresholds: [0, 30, 70, 120, 190, 280, 400, 550, 750, 1000, 1300],
@@ -88,19 +89,21 @@ export const CONFIG: GameConfig = {
     ],
 
     constants: {
-        dayLengthRealSeconds: 60,
+        clockHours: 6,
+        clocksPerDay: 4,
         weekDays: 7,
-        restDurationHours: 6,
-        treatmentDurationHours: 72,
-        bedEvictionHours: 48,
-        paydayWindowHours: 24,
+        restClocks: 1,
+        treatmentClocks: 3,
+        bedEvictionClocks: 8,
         instantSaleFraction: 0.5,
-        saleBaseHours: 1,
-        saleHoursPerCopy: 0.5,
-        dungeonBaseDurationHours: 12,
+        saleClocks: 3,
+        dungeonClocks: 2,
+        dungeonHighRank: 4,
         recruitedInjuredChance: 0.5,
         prisonerDeathChance: 0.4,
         prisonerRansomGoldPerRank: 25,
         prisonerRansomVariation: 0.1,
     },
+
+    wheels: WHEELS,
 };

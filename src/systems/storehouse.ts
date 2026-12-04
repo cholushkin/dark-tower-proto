@@ -3,6 +3,7 @@ import type { GameState } from "../model/GameState";
 import type { SaleProcess } from "../model/types";
 import { creditGold } from "./economy";
 import { strikeVillageWithDragon } from "./world";
+import { clocksToHours } from "./clock";
 
 function itemDef(itemId: string) {
     return CONFIG.items.find(i => i.id === itemId)!;
@@ -39,16 +40,12 @@ export function instantSaleValue(goldValue: number): number {
     return Math.floor(goldValue * CONFIG.constants.instantSaleFraction);
 }
 
-function normalSaleDurationHours(count: number, state: GameState): number {
-    const base = CONFIG.constants.saleBaseHours + CONFIG.constants.saleHoursPerCopy * count;
-    return base * state.saleEfficiencyMultiplier();
-}
-
 export function startNormalSale(state: GameState, stackId: string, now: number): boolean {
     const stack = state.stacks.find(s => s.id === stackId);
     if (!stack) return false;
     const goldValue = fullStackValue(stack.itemId, stack.count);
-    const duration = normalSaleDurationHours(stack.count, state);
+    const clocks = state.saleClocks();
+    const duration = clocksToHours(clocks);
     state.removeStack(stackId);
     state.processes.push({
         id: state.genId("sale"),
@@ -60,7 +57,7 @@ export function startNormalSale(state: GameState, stackId: string, now: number):
         count: stack.count,
         goldValue,
     });
-    state.log(`Selling a stack of ${stack.count} ${itemDef(stack.itemId).name} — ready in ${duration.toFixed(1)}h.`);
+    state.log(`Selling a stack of ${stack.count} ${itemDef(stack.itemId).name} — ready in ${clocks} clock${clocks === 1 ? "" : "s"}.`);
     return true;
 }
 

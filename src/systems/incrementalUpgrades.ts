@@ -6,6 +6,7 @@ import { canAfford, spend } from "./economy";
 import { addTowerXp } from "./tower";
 import { requirementFailure } from "./upgradeRequirements";
 import { logUpgrade } from "./upgradeLog";
+import { clocksToHours } from "./clock";
 
 function def(upgradeId: string): IncrementalUpgradeDef {
     return CONFIG.incrementalUpgrades.find(u => u.id === upgradeId)!;
@@ -17,9 +18,9 @@ export function nextCost(upgradeId: string, level: number): number {
     return d.baseCostGold + level * d.costStepGold;
 }
 
-export function nextDuration(upgradeId: string, level: number): number {
-    const d = def(upgradeId);
-    return d.baseDurationHours + level * d.durationStepHours;
+/** Build time in internal hours; repeatable upgrades always take their configured clocks. */
+export function nextDuration(upgradeId: string, _level: number): number {
+    return clocksToHours(def(upgradeId).durationClocks);
 }
 
 export function isIncrementalInProgress(state: GameState, upgradeId: string): boolean {

@@ -6,7 +6,7 @@ import { canLaunchRaid, missionDef } from '../../../systems/world';
 import type { MinionComponentViewModel, MinionConditionDisplay } from '../../components/MinionComponent/MinionComponent.types';
 import type { MissionPinViewModel, MissionVisualState } from '../../components/MissionPin/MissionPin.types';
 import { asset } from '../assets';
-import { buildFixedUpgradeViewModels, fmtHours, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather, pct, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, fmtClocks, fmtHours, itemIconFor, missionDifficultyIcons, missionLocationImage, missionWeather, pct, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import { nameFor, portraitFor } from '../../minionIdentity';
 import type { MissionDetailViewModel, MissionParameterViewModel, RewardPreviewViewModel, WarRoomAction, WarRoomMinionViewModel, WarRoomViewModel } from './WarRoomViewModel';
 
@@ -96,8 +96,8 @@ function buildMissionDetail(engine: GameEngine, ui: WarRoomUiState, missionId: s
   const parameters: MissionParameterViewModel[] = [
     { id: 'difficulty', icon: missionDifficultyIcons(mission), value: `Tier ${mission.tier}`,
       description: `World Tier ${mission.tier}.` },
-    { id: 'duration', icon: '⌛', value: liveState === 'RUNNING' ? `${activeRemainingTime ?? '—'} remaining` : fmtHours(mission.durationHours),
-      description: liveState === 'RUNNING' ? 'Time until this raid resolves, in game hours.' : 'Fixed raid duration in game hours.' },
+    { id: 'duration', icon: '⌛', value: liveState === 'RUNNING' ? `${activeRemainingTime ?? '—'} remaining` : fmtClocks(mission.durationClocks),
+      description: liveState === 'RUNNING' ? 'Clocks until this raid resolves.' : 'Fixed raid duration in clocks, including the trip home.' },
     { id: 'defenders', icon: '🛡️',
       value: defendersKnown ? `Defenders: ${defenderCount} · Recovering: ${Math.max(0, garrisonSize - defenderCount)}` : 'Defenders unknown',
       description: defendersKnown ? `${defenderCount} defenders can fight. The garrison recovers at the start of next week, in ${recoveryIn}.` : 'Attack this village once or complete Enemy Intelligence I to reveal defender counts.' },
@@ -149,9 +149,6 @@ export function buildWarRoomViewModel(engine: GameEngine, ui: WarRoomUiState): W
   const missions: MissionPinViewModel[] = world.missions.filter(mission => state.missionState(mission.id) !== 'LOCKED').map(mission => {
     const pos = mission.mapPosition;
     const detail = buildMissionDetail(engine, mission.id === ui.selectedMissionId ? ui : { ...ui, squadSelection: new Set() }, mission.id);
-    const walkback = detail.state === 'reportReady'
-      ? state.processes.find(p => p.type === 'walkback' && p.missionId === mission.id)
-      : undefined;
     return {
       id: mission.id,
       name: mission.name,
@@ -165,9 +162,7 @@ export function buildWarRoomViewModel(engine: GameEngine, ui: WarRoomUiState): W
       completed: state.everClaimedMissions.has(mission.id),
       defendersLabel: state.enemyIntelLevel() >= 1 || state.everVisitedMissions.has(mission.id)
         ? String(state.villageState(mission.id).activeDefenderRanks.length) : undefined,
-      progress: walkback && walkback.endHour > walkback.startHour
-        ? Math.min(1, Math.max(0, (state.hours - walkback.startHour) / (walkback.endHour - walkback.startHour)))
-        : detail.activeProgress,
+      progress: detail.activeProgress,
       selected: mission.id === ui.selectedMissionId,
     };
   });

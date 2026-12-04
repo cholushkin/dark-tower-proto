@@ -5,6 +5,7 @@ import { spend } from "./economy";
 import { addTowerXp } from "./tower";
 import { requirementFailure } from "./upgradeRequirements";
 import { logUpgrade } from "./upgradeLog";
+import { clocksToHours } from "./clock";
 
 export function isUpgradeInProgress(state: GameState, upgradeId: string): boolean {
     return state.processes.some(p => p.type === "upgrade" && p.upgradeId === upgradeId);
@@ -33,7 +34,7 @@ export function purchaseUpgrade(state: GameState, upgradeId: string, now: number
     spend(state, def.costGold, def.costCrystals ?? 0);
     const process: UpgradeProcess = {
         id: state.genId("upgrade"), type: "upgrade",
-        startHour: now, endHour: now + def.durationHours, upgradeId,
+        startHour: now, endHour: now + clocksToHours(def.durationClocks), upgradeId,
     };
     state.processes.push(process);
     logUpgrade(state, "starts", def);

@@ -4,7 +4,7 @@ import type { SaleProcess } from '../../../model/types';
 import { fullStackValue, instantSaleValue } from '../../../systems/storehouse';
 import type { ItemComponentViewModel } from '../../components/ItemComponent/ItemComponent.types';
 import { asset } from '../assets';
-import { buildFixedUpgradeViewModels, fmtHours, itemIconFor, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
+import { buildFixedUpgradeViewModels, fmtClocks, fmtHours, itemIconFor, requestRoomUpgrade, roomUpgradeDefs } from '../shared';
 import type { StorehouseAction, StorehouseViewModel } from './StorehouseViewModel';
 
 const roomImage = asset('rooms/storehouse.webp');
@@ -98,7 +98,7 @@ export function buildStorehouseViewModel(engine: GameEngine, ui: StorehouseUiSta
       imageAlt: 'The Storehouse room',
       stats: [
         { id: 'slots', icon: '📦', label: 'Slots used', value: `${state.usedSlots()} / ${state.storageSlots()}` },
-        { id: 'sale-speed', icon: '⏱️', label: 'Sale speed', value: `${Math.round((1 / state.saleEfficiencyMultiplier()) * 100)}%`, emphasized: true },
+        { id: 'sale-speed', icon: '⏱️', label: 'Sale time', value: fmtClocks(state.saleClocks()), emphasized: true },
       ],
     },
     upgrades,

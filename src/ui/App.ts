@@ -6,8 +6,10 @@ import { actionButton, createPopupFrame, element } from './components/PopupFrame
 import './components/PopupFrame/PopupFrame.css';
 import { mountAppShell } from './shell/AppShell';
 import type { AppShellHandle } from './shell/AppShell.types';
-import { mountTimeWidget } from './shell/TimeWidget';
-import type { TimeWidgetHandle } from './shell/TimeWidget.types';
+import { mountWheelWidget } from './shell/WheelWidget';
+import type { WheelWidgetHandle } from './shell/WheelWidget.types';
+import { buildWheelWidgetModel, createWheelWidgetUiState } from './shell/WheelWidgetAdapter';
+import { clocksUntil } from '../systems/clock';
 import { mountRoomNav } from './shell/RoomNav';
 import type { RoomNavHandle } from './shell/RoomNav.types';
 import { mountPayrollButton } from './shell/PayrollButton';
@@ -70,9 +72,10 @@ const ROOM_ENTRIES: ReadonlyArray<{ id: ScreenId; icon: string; label: string }>
  * from day one; this grows to include every ScreenId as Phase 2 screens land. */
 const ENABLED_SCREENS = new Set<ScreenId>(['storehouse', 'quarters', 'infirmary', 'trainingHall', 'laboratory', 'dungeon', 'warRoom']);
 
-/** UI refresh (rebuilding screen ViewModels + pushing setModel) is throttled independently of the
- * rAF time-integration loop — see the bug note in App's class doc. */
-const REFRESH_INTERVAL_SECONDS = 0.15;
+/** Time only moves on a spin, so a slow periodic refresh just keeps saves and incidental UI fresh. */
+const REFRESH_INTERVAL_SECONDS = 0.5;
+/** How long the wheel turns before its result is revealed (matches WheelWidget.css). */
+const SPIN_ANIMATION_MS = 1600;
 
 interface ScreenHandle<Model> { setModel(model: Readonly<Model>): void; destroy(): void }
 
@@ -80,17 +83,15 @@ interface ScreenHandle<Model> { setModel(model: Readonly<Model>): void; destroy(
  * App controller: owns the engine + UI-only state, mounts the shell once, swaps the active
  * screen view on navigation, and converts every view action into an engine call via its adapter.
  *
- * Refresh cadence: `engine.tick` runs every animation frame for smooth time integration, but
- * `refresh()` (which rebuilds ViewModels and calls `setModel`) is throttled to ~150ms. Calling it
- * every frame previously meant any view that doesn't diff in place (TimeWidget's pause icon,
- * PayrollView's full rebuild) could have its click target destroyed mid-click. Popups additionally
- * do NOT get `setModel` pushed from the refresh loop at all — the engine is paused while a popup is
- * open, so nothing changes underneath it; popups only re-render in response to their own actions.
+ * Time advances only when the player spins the Wheel of Fortune. Popups do NOT get `setModel`
+ * pushed from the refresh loop — nothing changes underneath them, so they only re-render in
+ * response to their own actions. Spinning is disabled while any popup is open.
  */
 export class App {
   private readonly engine: GameEngine;
   private readonly shell: AppShellHandle;
-  private readonly timeWidget: TimeWidgetHandle;
+  private readonly wheelWidget: WheelWidgetHandle;
+  private readonly wheelUi = createWheelWidgetUiState();
   private readonly roomNav: RoomNavHandle;
   private readonly payrollButton: PayrollButtonHandle;
   private readonly debugPanel: DebugPanelHandle;
@@ -105,7 +106,6 @@ export class App {
   private victoryView: VictoryView | null = null;
   private interrogationResultView: ReturnType<typeof mountInterrogationResultView> | null = null;
   private itemUseResultOpen = false;
-  private pausedBeforeInterrogation = false;
   private victoryDismissed = false;
   private lastSavedAt = 0;
   private suppressSaving = false;
@@ -120,19 +120,11 @@ export class App {
       if (action.type === 'back') this.navigate(null);
     });
 
-    const timeHost = document.createElement('div');
-    timeHost.style.width = '100%';
-    this.shell.slots.leftColumn.append(timeHost);
-    this.timeWidget = mountTimeWidget(timeHost, this.timeWidgetModel(), action => {
-      switch (action.type) {
-        case 'togglePause':
-          this.toggleTimePlayback();
-          return;
-        case 'setSpeed': this.engine.setSpeed(action.speed); break;
-        case 'cycleSpeed': this.engine.setSpeed(this.nextSpeed()); break;
-        case 'toggleExpanded': this.timeExpanded = !this.timeExpanded; break;
-      }
-      this.refresh();
+    const wheelHost = document.createElement('div');
+    wheelHost.style.width = '100%';
+    this.shell.slots.leftColumn.append(wheelHost);
+    this.wheelWidget = mountWheelWidget(wheelHost, this.wheelWidgetModel(), action => {
+      if (action.type === 'spin') this.spin();
     });
 
     const roomNavHost = document.createElement('div');
@@ -156,6 +148,7 @@ export class App {
     }, action => {
       if (action.type === 'newGame') { this.startNewGame(); return; }
       if (action.type === 'forceComplete') this.engine.forceCompleteProcess(action.processId);
+      else if (action.type === 'spinDay') this.engine.debugSpin(4);
       else if (action.type === 'copyState') navigator.clipboard.writeText(this.gameStateToJson());
       else if (action.type === 'setMapCoordinates') this.warRoomUi.showMapCoordinates = action.enabled;
       else if (action.type === 'unlockNextTier') this.engine.debugUnlockNextTier();
@@ -173,42 +166,28 @@ export class App {
       if (target instanceof HTMLElement && target.isContentEditable) return;
       if (target instanceof Element && target.closest('button, input, select, textarea, a[href], summary, [role="button"], [role="option"], [role="dialog"]')) return;
       event.preventDefault();
-      if (!event.repeat) this.toggleTimePlayback();
+      if (!event.repeat) this.spin();
     });
     window.addEventListener('pagehide', () => this.persist());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.persist();
     });
 
-    let lastTime = performance.now();
-    let sinceRefresh = 0;
-    const loop = (now: number) => {
-      const deltaSeconds = (now - lastTime) / 1000;
-      lastTime = now;
-      if (!this.itemUseResultOpen) this.engine.tick(deltaSeconds);
-      sinceRefresh += deltaSeconds;
-      if (sinceRefresh >= REFRESH_INTERVAL_SECONDS) {
-        sinceRefresh = 0;
-        this.refresh(false);
-      }
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
+    window.setInterval(() => this.refresh(false), REFRESH_INTERVAL_SECONDS * 1000);
   }
 
-  private timeExpanded = true;
-  private speedIndex = 1;
-  private readonly speeds = [0.5, 1, 2, 5, 10];
-
-  private toggleTimePlayback(): void {
-    if (this.hasOpenOverlay()) return;
-    this.engine.setPaused(!this.engine.state.paused);
+  /** One spin: the engine resolves it at once; the wheel turns before the result is revealed. */
+  private spin(): void {
+    if (this.wheelUi.spinning || this.hasOpenOverlay()) return;
+    const result = this.engine.spin();
+    if (!result) { this.refresh(); return; }
+    this.wheelUi.spinId++;
+    this.wheelUi.spinning = true;
     this.refresh();
-  }
-
-  private nextSpeed(): number {
-    this.speedIndex = (this.speedIndex + 1) % this.speeds.length;
-    return this.speeds[this.speedIndex];
+    window.setTimeout(() => {
+      this.wheelUi.spinning = false;
+      this.refresh();
+    }, SPIN_ANIMATION_MS);
   }
 
   private navigate(screen: ScreenId | null): void {
@@ -308,8 +287,6 @@ export class App {
   private openInterrogationResult(): void {
     const model = buildInterrogationResultViewModel(this.engine);
     if (!model || this.hasOpenOverlay()) return;
-    this.pausedBeforeInterrogation = this.engine.state.interrogationResult!.pausedBeforeClaim;
-    this.engine.setPaused(true);
     this.shell.slots.content.inert = true;
     const host = document.createElement('div');
     this.showOverlay(host);
@@ -319,14 +296,12 @@ export class App {
       this.interrogationResultView?.destroy();
       this.interrogationResultView = null;
       this.hideOverlay();
-      this.engine.setPaused(this.pausedBeforeInterrogation);
       this.refresh();
     });
   }
 
   private openPayroll(): void {
     if (this.payrollView) return;
-    this.engine.setPaused(true);
     const host = document.createElement('div');
     this.showOverlay(host);
     this.payrollView = mountPayrollView(host, buildPayrollViewModel(this.engine), action => {
@@ -341,14 +316,12 @@ export class App {
     this.payrollView.destroy();
     this.payrollView = null;
     this.hideOverlay();
-    this.engine.setPaused(false);
   }
 
   private openRaidReport(missionId: string): void {
     if (this.raidReportView) return;
     const model = buildRaidReportViewModel(this.engine, missionId);
     if (!model) return;
-    this.engine.setPaused(true);
     const host = document.createElement('div');
     this.showOverlay(host);
     this.raidReportView = mountRaidReportView(host, model, action => {
@@ -368,7 +341,6 @@ export class App {
     this.raidReportView.destroy();
     this.raidReportView = null;
     this.hideOverlay();
-    this.engine.setPaused(false);
   }
 
   private openBattleVisualization(reportHost: HTMLElement, model: BattleVisualizationViewModel): void {
@@ -426,7 +398,6 @@ export class App {
 
   private openVictory(): void {
     if (this.victoryView) return;
-    this.engine.setPaused(true);
     const host = document.createElement('div');
     this.showOverlay(host);
     this.victoryView = mountVictoryView(host, buildVictoryViewModel(this.engine), action => {
@@ -441,35 +412,24 @@ export class App {
     this.victoryView = null;
     this.victoryDismissed = true;
     this.hideOverlay();
-    this.engine.setPaused(false);
   }
 
   /** Auto-opens the relevant end-of-turn popup (never stacks on top of another open overlay). */
   private checkEndgamePopups(): void {
-    if (this.hasOpenOverlay()) return;
+    if (this.hasOpenOverlay() || this.wheelUi.spinning) return;
     const state = this.engine.state;
     if (state.gameOver === 'bankruptcy') { this.openGameOver(); return; }
     if (state.interrogationResult) { this.openInterrogationResult(); return; }
     if (!this.victoryDismissed && hasWonGame(this.engine)) { this.openVictory(); return; }
-    if (state.paydayAnnouncement) { this.openNewWeek(); return; }
+    if (state.weekAnnouncement || (state.paydayNotice && state.paydayPending)) { this.openNewWeek(); return; }
   }
 
   private roomNavModel() {
     return { rooms: ROOM_ENTRIES.map(r => ({ ...r, active: r.id === this.screen })) };
   }
 
-  private timeWidgetModel() {
-    const state = this.engine.state;
-    const dayOfWeek = (state.day % 7) + 1;
-    return {
-      day: dayOfWeek,
-      week: state.week + 1,
-      hour: Math.floor(state.hours % 24),
-      minute: Math.floor((state.hours % 1) * 60),
-      paused: state.paused || this.itemUseResultOpen,
-      speed: state.speed,
-      expanded: this.timeExpanded,
-    };
+  private wheelWidgetModel() {
+    return buildWheelWidgetModel(this.engine, this.wheelUi, this.hasOpenOverlay());
   }
 
   private gameStateToJson(): string {
@@ -498,7 +458,7 @@ export class App {
       title: this.screenTitle(),
       windowOpen: this.screen !== null,
     });
-    this.timeWidget.setModel(this.timeWidgetModel());
+    this.wheelWidget.setModel(this.wheelWidgetModel());
     this.roomNav.setModel(this.roomNavModel());
     this.payrollButton.setModel({ visible: state.paydayPending && !this.payrollView });
     this.debugPanel.setModel({
@@ -506,7 +466,7 @@ export class App {
       nextLockedTier: this.engine.nextDebugTier,
       processes: state.processes.map(p => ({
         id: p.id,
-        label: `${p.type} — ${Math.max(0, p.endHour - state.hours).toFixed(1)}h left`,
+        label: `${p.type} — ${clocksUntil(p.endHour, state.hours)} clock(s) left`,
         progress: Math.min(1, Math.max(0, (state.hours - p.startHour) / (p.endHour - p.startHour))),
       })),
     });

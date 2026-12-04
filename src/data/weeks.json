@@ -1,14 +1,15 @@
 [
+    { "emoji": "🗼", "title": "Week of the First Spin", "flavor": "The tower wakes. Fate takes its first turn.", "weekNumber": 1 },
     { "emoji": "🐀", "title": "Week of the Rat", "flavor": "The rats have formed a union." },
     { "emoji": "🐸", "title": "Week of the Toad", "flavor": "Nobody knows why. Especially the toads." },
     {
         "emoji": "🐉",
-        "title": "Week of the Dragon",
+        "title": "Week of the Dragon", "wheelId": "dragon",
         "flavor": "Something large landed on the roof at dawn. The gargoyles have asked for a transfer.",
         "weekNumber": 3,
         "reward": { "itemId": "dragon", "count": 1, "message": "A Dragon has joined your Storehouse. Use it to weaken a village before a raid." }
     },
-    { "emoji": "💀", "title": "Week of the Skull", "flavor": "Death is taking a short vacation." },
+    { "emoji": "💀", "title": "Week of the Skull", "wheelId": "grim", "flavor": "Death is taking a short vacation." },
     {
         "emoji": "🧙",
         "title": "Week of the Wizard",
@@ -19,13 +20,13 @@
     { "emoji": "🦇", "title": "Week of the Bat", "flavor": "The sky has become suspiciously crowded." },
     {
         "emoji": "👑",
-        "title": "Week of the King",
+        "title": "Week of the King", "wheelId": "gold",
         "flavor": "Taxes have increased. Again.",
         "reward": { "itemId": "ancient_crown", "count": 1, "message": "The royal tax collector left in a hurry. An Ancient Crown is now in your Storehouse." }
     },
     { "emoji": "🧀", "title": "Week of the Cheese", "flavor": "The dungeon smells better than usual." },
     { "emoji": "🧌", "title": "Week of the Troll", "flavor": "Someone has eaten the bridge." },
-    { "emoji": "🧟", "title": "Week of the Undead", "flavor": "The cemetery is unusually lively." },
+    { "emoji": "🧟", "title": "Week of the Undead", "wheelId": "grim", "flavor": "The cemetery is unusually lively." },
     { "emoji": "🐌", "title": "Week of the Snail", "flavor": "Everything is going according to plan. Very slowly." },
     { "emoji": "🐑", "title": "Week of the Sheep", "flavor": "The wolves are nervous." },
     {
@@ -35,19 +36,19 @@
         "reward": { "itemId": "steel_sword", "count": 1, "message": "The hero fled and dropped a Steel Sword. Your minions brought it to the Storehouse." }
     },
     { "emoji": "🍄", "title": "Week of the Mushroom", "flavor": "The walls are growing something." },
-    { "emoji": "🦴", "title": "Week of the Bone", "flavor": "The skeletons demand better working conditions." },
+    { "emoji": "🦴", "title": "Week of the Bone", "wheelId": "grim", "flavor": "The skeletons demand better working conditions." },
     { "emoji": "🧹", "title": "Week of the Broom", "flavor": "The witches are on strike." },
     { "emoji": "🥔", "title": "Week of the Potato", "flavor": "All hail the mighty potato." },
     { "emoji": "🐈", "title": "Week of the Cat", "flavor": "Your Dark Lord has been temporarily replaced." },
     {
         "emoji": "🪙",
-        "title": "Week of the Gold",
+        "title": "Week of the Gold", "wheelId": "gold",
         "flavor": "Everyone suddenly remembers you owe them money.",
         "reward": { "itemId": "golden_cup", "count": 1, "message": "The tower found a Golden Cup behind a loose stone. It is now in your Storehouse." }
     },
-    { "emoji": "🧛", "title": "Week of the Vampire", "flavor": "The blood bank has declared bankruptcy." },
+    { "emoji": "🧛", "title": "Week of the Vampire", "wheelId": "grim", "flavor": "The blood bank has declared bankruptcy." },
     { "emoji": "🕷️", "title": "Week of the Spider", "flavor": "Free decorations in every room!" },
     { "emoji": "🦆", "title": "Week of the Duck", "flavor": "Quack. This is not a request." },
-    { "emoji": "🪦", "title": "Week of the Grave", "flavor": "Business is booming." },
+    { "emoji": "🪦", "title": "Week of the Grave", "wheelId": "grim", "flavor": "Business is booming." },
     { "emoji": "🧦", "title": "Week of the Missing Sock", "flavor": "The dungeon claims another victim." }
 ]

@@ -32,7 +32,6 @@ export interface InterrogationResult {
     message: string;
     upgradeId?: string;
     gold?: number;
-    pausedBeforeClaim: boolean;
 }
 
 export interface Prisoner extends PrisonerDef {
@@ -125,11 +124,6 @@ export interface DungeonProcess extends BaseProcess {
     rank: number;
 }
 
-export interface WalkbackProcess extends BaseProcess {
-    type: "walkback";
-    missionId: string;
-}
-
 export type Process =
     | RaidProcess
     | RestProcess
@@ -138,8 +132,7 @@ export type Process =
     | SaleProcess
     | UpgradeProcess
     | IncrementalUpgradeProcess
-    | DungeonProcess
-    | WalkbackProcess;
+    | DungeonProcess;
 
 export type MissionState =
     | "LOCKED"
@@ -188,4 +181,25 @@ export interface RaidReportDraft {
     defendersRemaining?: number;
     durationHours?: number;
     battleReplay?: BattleReplay;
+}
+
+export interface WeekEvent {
+    emoji: string;
+    title: string;
+    flavor: string;
+    wheelId: string;
+}
+
+export interface WeekAnnouncement {
+    emoji: string;
+    title: string;
+    flavor: string;
+    rewardMessage?: string;
+}
+
+/** One Spin Log block: everything that happened during one spin. */
+export interface SpinLogEntry {
+    /** Absolute clock index reached by this spin (hours / clockHours). */
+    clock: number;
+    lines: string[];
 }

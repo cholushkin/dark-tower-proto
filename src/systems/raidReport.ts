@@ -57,7 +57,6 @@ export function claimReport(state: GameState, missionId: string, now: number): b
         }
     }
     state.pendingReports.delete(missionId);
-    state.processes = state.processes.filter(p => !(p.type === "walkback" && p.missionId === missionId));
     state.log(draft.success
         ? `Claimed raid report for ${missionId}: success.`
         : `Claimed raid report for ${missionId}: failed, no loot.`);
