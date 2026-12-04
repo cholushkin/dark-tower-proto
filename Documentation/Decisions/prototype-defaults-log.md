@@ -43,7 +43,9 @@ with one implementation-only mechanic discovered during the architecture audit.
 - **Decision:** multiple normal sales may run concurrently; a sale's stack is removed/reserved the
   instant it starts; `duration = (1h + 0.5h × copies) × saleEfficiencyMultiplier`; instant sale pays
   `floor(0.5 × full value)`.
-- **Status:** prototype default, matches design doc §4.1 formulas directly.
+- **Status:** duration **superseded** by design v0.8 (3 clocks, −1 per Sale Efficiency level);
+  concurrency and instant-sale payout unchanged. Code still uses the hour formula until the clock
+  model is implemented.
 
 ### Claim resolution: overflow and prisoner sort order
 
@@ -67,7 +69,9 @@ with one implementation-only mechanic discovered during the architecture audit.
 
 - **Decision:** once payday becomes due, the player has 24 in-game hours to open Payroll and Pay
   All before Bankruptcy.
-- **Status:** prototype default, matches design doc §2.1/§9.2's explicit rule.
+- **Status:** **superseded** by design v0.8 §2.5 (payday due at the Morning of the week's last day,
+  final spin locked until Pay All, explicit Declare Bankruptcy). Code still uses the 24-hour window
+  until the clock model is implemented.
 
 ### World Map layout
 
@@ -127,6 +131,23 @@ with one implementation-only mechanic discovered during the architecture audit.
   when a raid completes; if the player hasn't manually Claimed the Raid Report by the time it
   fires, the engine auto-claims it on their behalf so the squad and rewards aren't stuck
   indefinitely (`GameEngine.ts` `completeRaid`/`completeWalkback`).
-- **Status:** prototype default, no design-doc counterpart at all. **Revisit when:** the design doc
-  is extended to say anything about what happens if Claim is never pressed — right now that's a
-  gap this prototype quietly filled, not a decision anyone signed off on for the final game.
+- **Status:** **superseded** by design v0.8 §5.3: a raid's clocks include the trip home, there is no
+  walk-back, and the squad stays reserved until the player Claims. Code still has the walk-back and
+  auto-claim until the clock model is implemented.
+
+### Clock turns and Wheel of Fortune
+
+- **Context:** the user replaced the real-time clock with a turn-based clock model (design v0.8 §2).
+- **Adopted (user decisions):** 4 named clocks per day; one spin = one clock + one wheel event; the
+  wheel event applies after the clock's completions; each week's event defines that week's wheel
+  (sector count and weights vary per week) and it's visible to the player; sector kinds are
+  Reward, Minion effect, World effect, and Quiet; bad sectors may land on payday; no task queue;
+  efficiency upgrades remove one clock each (min 1); sales 3 clocks, instant sale kept; raids
+  1–2 clocks with no walk-back; payday due at the last day's Morning with the final spin locked;
+  bed deprivation 8 clocks; starting durations as listed in design §4.
+  Spin results go to a plain-text Spin Log below the wheel (no result popup), one block per spin,
+  with two text colors alternating by in-game day.
+- **Prototype defaults (not user decisions):** the per-spin resolution order in design §2.2 beyond
+  "event after completions"; one clock = 6 in-game hours for presentation; New Week and Payday
+  announcements split into two popups.
+- **Status:** design adopted, **not implemented**. Open items are in design §12.

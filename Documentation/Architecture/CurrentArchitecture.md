@@ -219,6 +219,14 @@ These are implementation facts, not recommendations to change either side. Where
 `DarkTowerGameDesign.md` already tracks a divergence as an Open Design Decision (§12), it's noted
 as such rather than repeated as new information.
 
+- **Clock turns and Wheel of Fortune (design v0.8, not implemented).** The design doc now makes
+  the game turn-based: time moves only by spinning the Wheel of Fortune, one 6-hour clock per spin,
+  with all durations in whole clocks, payday due on the week's last day, and no raid walk-back.
+  The code still runs the real-time clock described in this document and in
+  [`Features/GameClockAndScheduler.md`](Features/GameClockAndScheduler.md). Until it's implemented,
+  every hour-based duration, the 24-hour payday window, and the walk-back below diverge from the
+  design doc.
+
 - **Dungeon population cap.** The prototype refuses recruitment once `minions.length >= bedCount()`
   (`dungeon.ts:60-61`). `DarkTowerGameDesign.md` §12 already lists this as an unresolved,
   not-yet-adopted rule — no new divergence here, just confirming the code matches what the design

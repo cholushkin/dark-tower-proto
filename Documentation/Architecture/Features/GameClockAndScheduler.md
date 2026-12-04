@@ -7,6 +7,10 @@ leaves open (§12 "Scheduler tie-breaking"). It doesn't belong to any single Roo
 
 **Authoritative rules:** [`../../DarkTowerGameDesign.md`](../../DarkTowerGameDesign.md) §2; tie-breaking order is explicitly **unresolved** per §12.
 
+> **Design moved ahead of code.** Design v0.8 replaces the real-time clock with clock turns driven
+> by the Wheel of Fortune. This document still describes the implemented real-time loop; see
+> [`../CurrentArchitecture.md`](../CurrentArchitecture.md) §9.
+
 ## How time advances
 
 - `Clock.ts realSecondsToGameHours()`: 1 real minute = 1 in-game day at `speed = 1`
