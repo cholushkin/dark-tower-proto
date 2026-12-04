@@ -3,7 +3,7 @@ name: Deploy Dark Tower Prototype
 
 on:
   push:
-    branches: [master]
+    branches: [wheel-of-fortune]
   workflow_dispatch:
 
 permissions:

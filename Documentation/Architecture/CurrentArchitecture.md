@@ -198,7 +198,7 @@ for visible UI changes.
 - `quick-test.cmd` — Windows convenience script: installs deps if missing, runs `tsc --noEmit`,
   then `selftest`.
 - `quick-run.cmd` — Windows convenience script: runs `npm run dev`.
-- `.github/workflows/deploy.yml` — on push to `main` (or manual dispatch), runs `npm ci`, `npm run
+- `.github/workflows/deploy.yml` — on push to `wheel-of-fortune` (or manual dispatch), runs `npm ci`, `npm run
   build`, and publishes `dist/` to GitHub Pages. `vite.config.ts` sets `base: "/dark-tower-proto/"`
   to match the Pages path; the live build is linked from `readme.md`.
 - `tsconfig.json` targets ES2022, `strict: true`, `noEmit: true` (Vite handles actual transpilation).
